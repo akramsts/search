@@ -1,20 +1,19 @@
-/* ======================================================================
-   search clone – shared script (index.html + login.html)
-   ====================================================================== */
-const BRAND = "search"; // site name shown in the logo / copy
-const $ = s => document.querySelector(s);
-const store = {
-    get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
-    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { } }
-};
+const BRAND = "search";
+const KEY = "search:settings:v1";
+const LEGACY_KEY = "hopbar:settings:v1";
+const TOKEN_TEST = /\{query\}|%s/;
+const TOKEN_ALL = /\{query\}|%s/g;
 
-/* ---------------------------------------------------------------- data */
+const DEFAULTS = { engine: "google", assistant: "chatgpt", theme: "system", custom: {}, location: "off", maps: "auto", answers: "on" };
+const MAP_IDS = ["auto", "google", "apple", "waze", "citymapper", "osm"];
+
 const ENGINES = {
     google: ["Google", "https://www.google.com/search?q=%s"],
     duckduckgo: ["DuckDuckGo", "https://duckduckgo.com/?q=%s"],
     ecosia: ["Ecosia", "https://www.ecosia.org/search?q=%s"],
     brave: ["Brave Search", "https://search.brave.com/search?q=%s"]
 };
+
 const AIS = {
     chatgpt: ["ChatGPT", "https://chatgpt.com/?q=%s"],
     claude: ["Claude", "https://claude.ai/new?q=%s"],
@@ -22,6 +21,7 @@ const AIS = {
     t3: ["T3 Chat", "https://t3.chat/new?q=%s"],
     googleai: ["Google AI Mode", "https://www.google.com/search?udm=50&q=%s"]
 };
+
 const BANGS = {
     w: ["Wikipedia", "https://en.wikipedia.org/w/index.php?search=%s"],
     yt: ["YouTube", "https://www.youtube.com/results?search_query=%s"],
@@ -51,528 +51,894 @@ const BANGS = {
     li: ["LinkedIn", "https://www.linkedin.com/search/results/all/?keywords=%s"],
     hn: ["Hacker News", "https://hn.algolia.com/?q=%s"]
 };
-const KEY = "search:settings:v1";
-const LEGACY_KEY = "hopbar:settings:v1";
-const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
-const MAP_IDS = ["auto", "google", "apple", "waze", "citymapper", "osm"];
-const validBangUrl = u => typeof u === "string" && /^https:\/\//i.test(u) && /\{query\}|%s/.test(u) && (() => { try { new URL(u.replace(/\{query\}|%s/g, "x")); return true; } catch { return false; } })();
-function cleanCustom(src) {
-    const out = {};
-    if (!src || typeof src !== "object") return out;
-    for (const [k, v] of Object.entries(src)) {
-        const o = typeof v === "string" ? { n: k, u: v } : v;
-        if (/^[a-z0-9]{1,12}$/.test(k) && k !== "ai" && o && validBangUrl(o.u)) out[k] = { n: String(o.n || k), u: o.u };
-    }
-    return out;
-}
-function cleanSettings(d, base) {
-    const r = Object.assign({}, base);
-    if (!d || typeof d !== "object" || Array.isArray(d)) return r;
-    if (typeof d.engine === "string" && has(ENGINES, d.engine)) r.engine = d.engine;
-    if (typeof d.assistant === "string" && (d.assistant === "off" || has(AIS, d.assistant))) r.assistant = d.assistant;
-    if (["system", "light", "dark"].includes(d.theme)) r.theme = d.theme;
-    if (["off", "near"].includes(d.location)) r.location = d.location;
-    if (MAP_IDS.includes(d.maps)) r.maps = d.maps;
-    if (["on", "off"].includes(d.answers)) r.answers = d.answers;
-    if (d.custom !== undefined) r.custom = Object.assign({}, r.custom, cleanCustom(d.custom));
-    return r;
-}
-const DEFAULTS = { engine: "google", assistant: "chatgpt", theme: "system", custom: {}, location: "off", maps: "auto", answers: "on" };
-const S = cleanSettings(store.get(KEY, store.get(LEGACY_KEY, null)), DEFAULTS);
-const save = () => store.set(KEY, S);
 
-/* ------------------------------------------------------------- routing */
-const enc = t => encodeURIComponent(String(t).replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, "\uFFFD"));
-const fill = (url, text) => url.replace(/\{query\}|%s/g, () => enc(text));
-const originOf = url => new URL(url.replace(/\{query\}|%s/g, "")).origin;
-function aiDest(text) {
-    const a = AIS[S.assistant] || AIS.chatgpt;
-    return { type: "ai", label: a[0], url: text ? fill(a[1], text) : originOf(a[1]) };
-}
-function resolve(raw) {
-    const q = raw.trim();
-    if (!q) return null;
-    const all = Object.assign(Object.create(null), BANGS);
-    for (const [k, v] of Object.entries(S.custom)) all[k] = [v.n || k, v.u];
-    const t = q.split(/\s+/), first = t[0], last = t[t.length - 1];
-    const name = w => w.slice(1).toLowerCase();
-    const known = w => w && w[0] === "!" && (name(w) in all || name(w) === "ai");
-    const generic = w => /^![a-z0-9]{2,}$/i.test(w); // any other DuckDuckGo bang
-    const idx = known(first) ? 0 : known(last) ? t.length - 1 : -1;
-    if (idx > -1) {
-        const n = name(t[idx]);
-        const rest = t.filter((_, i) => i !== idx).join(" ");
-        if (n === "ai") return aiDest(rest);
-        const [label, url] = all[n];
-        return { type: "bang", tag: "!" + n, label, url: rest ? fill(url, rest) : originOf(url) };
-    }
-    if (generic(first) || generic(last)) {
-        const w = generic(first) ? first : last;
-        return { type: "bang", tag: "!" + name(w), label: "DuckDuckGo", url: "https://duckduckgo.com/?q=" + enc(q) };
-    }
-    if (q.endsWith("?") && S.assistant !== "off") return aiDest(q);
-    const [label, url] = ENGINES[S.engine] || ENGINES.google;
-    return { type: "search", label, url: fill(url, q) };
-}
+const POPULAR_BANGS = ["g", "d", "w", "yt", "gh", "r", "so", "mdn", "npm", "a", "maps", "news", "tr", "imdb", "spotify", "hn"];
+const FEATURED_BANGS = [["g", "Google"], ["d", "DuckDuckGo"], ["w", "Wikipedia"], ["yt", "YouTube"], ["gh", "GitHub"], ["npm", "npm"]];
+const EXAMPLES = [["!w quiet quitting", "Wikipedia", "!w"], ["ambient focus !yt", "YouTube", "!yt"], ["tanstack router !gh", "GitHub", "!gh"]];
 
-/* --------------------------------------------------------------- theme */
-let resolved = "dark";
-function applyTheme() {
-    resolved = S.theme === "system" ? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light") : S.theme;
-    document.documentElement.setAttribute("data-theme", resolved);
-    const tc = document.querySelector('meta[name="theme-color"]');
-    if (tc) tc.setAttribute("content", resolved === "dark" ? "#0b0c0d" : "#fbfdfd");
-    redrawAll();
-}
-{
-    const mq = matchMedia("(prefers-color-scheme: dark)"), onChange = () => { if (S.theme === "system") applyTheme(); };
-    if (mq.addEventListener) mq.addEventListener("change", onChange); else if (mq.addListener) mq.addListener(onChange);
-}
+const HEADLINES = [
+    [["Anywhere you want to go.", null]],
+    [["!gh", "acc"], [" lands on GitHub.", null]],
+    [["!yt", "acc"], [" lands on YouTube.", null]],
+    [["!w", "acc"], [" lands on Wikipedia.", null]]
+];
 
-/* ============================================================ pixel text
-   Headings are drawn into a tiny canvas (1 canvas pixel = u CSS px) with
-   Geist Mono, thresholded and scaled up with image-rendering: pixelated.
-   ADV = character advance as a fraction of the font size (measured from the original). */
-const pxList = new Set();
-function renderPx(el) {
-    if (!el.dataset.t) el.dataset.t = el.textContent.trim();
-    const runs = el._runs || [[el.dataset.t, null]];
-    el.replaceChildren();
-    runs.forEach(([t, c]) => {
-        const s = document.createElement("span");
-        if (c === "acc") s.className = "acc";
-        s.textContent = t; el.append(s);
-    });
-    if (!el.closest("h1")) el.setAttribute("aria-label", runs.map(r => r[0]).join(""));
-}
-function px(el, runs) { if (runs) el._runs = runs; pxList.add(el); renderPx(el); }
-function redrawPx() { pxList.forEach(el => { if (el.isConnected) renderPx(el); }); }
-function initPx(root) {
-    (root || document).querySelectorAll("[data-px]").forEach(el => {
-        if (el.hasAttribute("data-brand")) el.textContent = BRAND;
-        pxList.add(el); renderPx(el);
-    });
-}
-
-/* =========================================================== pixel clouds */
-const CLOUD = (() => {
-    const PAL = {
-        dark: ["#08202c", "#0e3b50", "#1b6683", "#3a96b8", "#8dd2e8", "#dcf7ff"],
-        light: ["#e6f3f7", "#cfe7ee", "#a6d2e0", "#6fb2cb", "#3a88a8", "#1d5f7c"]
-    };
-    const BAY = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + .5) / 16);
-    const rgb = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
-    function hash(x, y, s) { let h = Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(s | 0, 1442695041); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967295; }
-    function vn(x, y, s) { const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf); const a = hash(xi, yi, s), b = hash(xi + 1, yi, s), c = hash(xi, yi + 1, s), d = hash(xi + 1, yi + 1, s); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; }
-    function fbm(x, y, s, o) { let t = 0, a = .5, n = 0; for (let i = 0; i < (o || 5); i++) { t += a * vn(x, y, s + i); n += a; x = x * 2.07 + 11.3; y = y * 2.07 + 7.1; a *= .5; } return t / n; }
-    function billow(x, y, s, o) { let t = 0, a = .5, n = 0; for (let i = 0; i < (o || 5); i++) { t += a * Math.abs(vn(x, y, s + i) * 2 - 1); n += a; x = x * 2.07 + 11.3; y = y * 2.07 + 7.1; a *= .5; } return t / n; }
-    const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-    const g = (x, y, cx, cy, sx, sy) => Math.exp(-(((x - cx) / sx) ** 2 + ((y - cy) / sy) ** 2));
-    function dens(x, y, ar, P) {
-        const wx = x + .05 * (fbm(x * 2.2 * ar, y * 2.2, 3, 3) - .5), wy = y + .05 * (fbm(x * 2.2 * ar + 9, y * 2.2 + 4, 5, 3) - .5);
-        const s = P.shape(wx, wy, ar); if (s <= .01) return 0;
-        const n = 1 - billow(wx * P.fx * ar, wy * P.fy, P.seed, 5), m = fbm(wx * P.fx * .6 * ar + 5, wy * P.fy * .6, P.seed + 9, 4);
-        return Math.max(0, Math.min(1, (s * 1.55 - .28) + (n - .5) * P.amp + (m - .5) * .30));
-    }
-    function field(P) {
-        if (P.custom) return P.custom;
-        return (x, y, ar) => {
-            const d = dens(x, y, ar, P), e = .012, lx = .7 * e, ly = -.7 * e;
-            const dl = dens(x + lx, y + ly, ar, P);
-            const shade = Math.max(-.6, Math.min(1, (d - dl) * 7));
-            let v = (d > .08 ? .06 + .11 * d : d * .9) + shade * .21 * Math.min(1, d * 3) + Math.max(0, d - .45) * .09 + (P.boost ? P.boost(x, y, d) : 0);
-            v *= (P.fade ? P.fade(x, y) : 1);
-            return d <= 0 ? (P.haze ? P.haze(x, y, ar) : 0) : Math.max(0, v);
-        };
-    }
-    function paint(cv, P, px) {
-        const w = Math.max(1, Math.ceil(cv.clientWidth / px)), h = Math.max(1, Math.ceil(cv.clientHeight / px));
-        if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
-        const ctx = cv.getContext("2d"), pal = PAL[resolved].map(rgb), N = pal.length, img = ctx.createImageData(w, h), D = img.data, ar = w / h, f = field(P);
-        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-            const v = f(x / w, y / h, ar); if (v <= .02) continue;
-            const sc = Math.min(v, .999) * N; let l = Math.floor(sc); if (sc - l > BAY[(y & 3) * 4 + (x & 3)]) l++; if (l <= 0) continue;
-            const c = pal[Math.min(l, N) - 1], k = (y * w + x) * 4; D[k] = c[0]; D[k + 1] = c[1]; D[k + 2] = c[2]; D[k + 3] = 255;
-        }
-        ctx.putImageData(img, 0, 0);
-    }
-    const hero = (big) => ({
-        seed: 7, fx: 2.9, fy: 2.9, amp: .6,
-        shape: (x, y) => Math.max(
-            1.0 * g(x, y, .47, .03, .055, .22), .9 * g(x, y, .50, .12, .075, .13), .85 * g(x, y, .45, .23, .15, .10),
-            (big ? 1 : .9) * g(x, y, .09, .30, big ? .2 : .15, big ? .15 : .11), .8 * g(x, y, .15, .41, .12, .07),
-            .75 * g(x, y, .03, .21, .08, .10), .7 * g(x, y, .25, .29, .08, .08),
-            .25 * g(x, y, .88, .48, .10, .14), .22 * g(x, y, .55, .58, .32, .09)),
-        boost: (x, y, d) => d * .46 * g(x, y, .50, .04, .05, .13) * (.4 + .9 * Math.max(0, x - .45) * 6),
-        fade: (x, y) => 1 - sm(.55, .92, y),
-        haze: (x, y, ar) => { const n = fbm(x * 7 * ar, y * 7, 21, 3); return (n > .55 ? (n - .55) * 1.1 : 0) * g(x, y, .5, .64, .5, .2) * .4; }
-    });
-    const card = {
-        seed: 3, fx: 3.2, fy: 3.2, amp: .6,
-        shape: (x, y) => Math.max(.95 * g(x, y, .17, .10, .09, .16), .95 * g(x, y, .22, .28, .10, .14), .95 * g(x, y, .31, .47, .11, .13),
-            1.0 * g(x, y, .43, .66, .13, .12), 1.0 * g(x, y, .55, .79, .15, .10), .9 * g(x, y, .75, .90, .20, .08), .25 * g(x, y, .55, .40, .30, .30)),
-        boost: (x, y, d) => d * .30 * g(x, y, .5, .72, .12, .12)
-    };
-    const foot = {
-        custom: (x, y, ar) => {
-            const n = fbm(x * 3 * ar, y * 6 + 11, 1, 4);
-            const ridge = .46 - .2 * x + .06 * (fbm(x * 4, 3, 2, 3) - .5);
-            const dens = sm(ridge - .14, ridge + .04, y) * (1 - sm(.5, .6, y));
-            let v = dens * (.03 + .34 * n) * (.55 + .8 * x) - .02;
-            if (n > .66 && x > .5) v += dens * .12;
-            if (y > .70 && y < .86) {
-                const row = Math.floor(y * 70), rr = hash(row, 7, 2), run = vn(x * 14 + rr * 40, row * .3, 4);
-                v = rr > .45 ? (.09 + .2 * rr) * (run > .3 ? 1 : .15) : 0;
-                if (y > .77 && y < .80 && x > .74 && x < .9) v = .5;
-            }
-            return v;
-        }
-    };
-    return { paint, hero, card, foot };
-})();
-const clouds = [];
-function mountCloud(sel, preset, pxSize) { const cv = typeof sel === "string" ? $(sel) : sel; if (cv) { clouds.push([cv, preset, pxSize]); try { CLOUD.paint(cv, preset, pxSize()); } catch (e) { console.error(e); } } }
-const PX = () => innerWidth < 700 ? 4 : 5;
-function redrawClouds() { clouds.forEach(([cv, p, s]) => { try { CLOUD.paint(cv, p, s()); } catch (e) { console.error(e); } }); }
-function redrawAll() { redrawClouds(); redrawPx(); }
-let _rz; addEventListener("resize", () => { clearTimeout(_rz); _rz = setTimeout(redrawAll, 120); });
-
-/* ======================================================= settings page */
 const THEMES = [
     { id: "system", name: "System", sub: "Match this device", dot: "linear-gradient(90deg,#0b0e10 50%,#f2f6f7 50%)" },
     { id: "light", name: "Light", sub: "Always light", dot: "#f2f6f7" },
     { id: "dark", name: "Dark", sub: "Always dark", dot: "#0b0e10" }
 ];
-const ENG_SUB = { google: "google.com", duckduckgo: "duckduckgo.com", ecosia: "ecosia.org", brave: "search.brave.com" };
+const ENGINE_SITES = { google: "google.com", duckduckgo: "duckduckgo.com", ecosia: "ecosia.org", brave: "search.brave.com" };
 const AI_META = { chatgpt: ["G", "chatgpt.com"], claude: ["C", "claude.ai"], perplexity: ["P", "perplexity.ai"], t3: ["T3", "t3.chat"], googleai: ["AI", "google.com"] };
-const LOCS = [{ id: "off", ic: "-", name: "Off", sub: "Places match your words" }, { id: "near", ic: "N", name: "Near me", sub: "Places around you" }];
-const MAPS = [
-    { id: "auto", ic: "*", name: "Automatic", sub: "Matches your device" }, { id: "google", ic: "G", name: "Google Maps", sub: "google.com" },
-    { id: "apple", ic: "A", name: "Apple Maps", sub: "maps.apple.com" }, { id: "waze", ic: "W", name: "Waze", sub: "waze.com" },
-    { id: "citymapper", ic: "C", name: "Citymapper", sub: "citymapper.com" }, { id: "osm", ic: "O", name: "OpenStreetMap", sub: "openstreetmap.org" }
+const LOCATIONS = [
+    { id: "off", ic: "-", name: "Off", sub: "Places match your words" },
+    { id: "near", ic: "N", name: "Near me", sub: "Places around you" }
 ];
-const FEATURED = [["g", "Google"], ["d", "DuckDuckGo"], ["w", "Wikipedia"], ["yt", "YouTube"], ["gh", "GitHub"], ["npm", "npm"]];
+const MAPS = [
+    { id: "auto", ic: "*", name: "Automatic", sub: "Matches your device" },
+    { id: "google", ic: "G", name: "Google Maps", sub: "google.com" },
+    { id: "apple", ic: "A", name: "Apple Maps", sub: "maps.apple.com" },
+    { id: "waze", ic: "W", name: "Waze", sub: "waze.com" },
+    { id: "citymapper", ic: "C", name: "Citymapper", sub: "citymapper.com" },
+    { id: "osm", ic: "O", name: "OpenStreetMap", sub: "openstreetmap.org" }
+];
+const SETTINGS_SECTIONS = ["engine", "assistant", "answers", "bangs", "browser-default", "backup", "theme"];
 
-function cards(host, items, cur, pick) {
-    host.replaceChildren();
-    items.forEach(it => {
-        const b = document.createElement("button");
-        b.type = "button"; b.className = "opt" + (it.dot ? " sm" : "");
-        b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(it.id === cur));
-        const ic = document.createElement("span"); ic.className = "ic"; ic.setAttribute("aria-hidden", "true");
-        if (it.dot) { ic.classList.add("dotic"); ic.style.setProperty("--dot", it.dot); } else ic.textContent = it.ic;
-        const tx = document.createElement("span"); tx.className = "tx";
-        const n = document.createElement("b"); n.textContent = it.name;
-        const s = document.createElement("small"); s.textContent = it.sub;
-        tx.append(n, s); b.append(ic, tx);
-        if (!it.dot) { const rd = document.createElement("span"); rd.className = "rd"; rd.setAttribute("aria-hidden", "true"); b.append(rd); }
-        b.addEventListener("click", () => pick(it.id));
-        host.append(b);
-    });
-}
-function renderSettings() {
-    cards($("#o-theme"), THEMES, S.theme, id => { S.theme = id; save(); applyTheme(); renderSettings(); });
-    cards($("#o-engine"), Object.entries(ENGINES).map(([k, v]) => ({ id: k, ic: v[0][0], name: v[0], sub: ENG_SUB[k] })), S.engine,
-        id => { S.engine = id; save(); window.drawDest && drawDest(); renderSettings(); });
-    cards($("#o-ai"), [...Object.entries(AIS).map(([k, v]) => ({ id: k, ic: AI_META[k][0], name: v[0], sub: AI_META[k][1] })),
-    { id: "off", ic: "-", name: "Off", sub: "Questions search as usual" }], S.assistant,
-        id => { S.assistant = id; save(); window.drawDest && drawDest(); renderSettings(); });
-    cards($("#o-answers"), [{ id: "on", ic: "+", name: "On", sub: "Wikipedia and Wikidata" }, { id: "off", ic: "-", name: "Off", sub: "Nothing sent while typing" }], S.answers,
-        id => { S.answers = id; save(); window.refreshAnswers && refreshAnswers(); renderSettings(); });
-    cards($("#o-loc"), LOCS, S.location, id => { S.location = id; save(); renderSettings(); });
-    cards($("#o-maps"), MAPS, S.maps, id => { S.maps = id; save(); renderSettings(); });
-    const h = $("#featured"); h.replaceChildren();
-    FEATURED.forEach(([k, n]) => {
-        const d = document.createElement("div"); d.className = "bi";
-        const t = document.createElement("span"); t.className = "bt"; t.textContent = "!" + k;
-        const m = document.createElement("span"); m.className = "nm"; m.textContent = n;
-        d.append(t, m); h.append(d);
-    });
-    const cur = (k, v) => { const n = document.querySelector('[data-cur="' + k + '"]'); if (n) n.textContent = v; };
-    cur("theme", (THEMES.find(t => t.id === S.theme) || THEMES[0]).name);
-    cur("engine", (ENGINES[S.engine] || ENGINES.google)[0]);
-    cur("assistant", S.assistant === "off" ? "Off" : (AIS[S.assistant] || AIS.chatgpt)[0]);
-    cur("answers", S.answers === "off" ? "Off" : "On");
-    cur("places", S.location === "near" ? "Near me" : "Off");
-    cur("maps", (MAPS.find(m => m.id === S.maps) || MAPS[0]).name);
-    renderBangs();
-}
-function renderBangs() {
-    const ul = $("#blist"); ul.replaceChildren();
-    const cc = document.querySelector('[data-cur="bangs"]'); if (cc) { const n = Object.keys(S.custom).length; cc.textContent = n ? n + " custom" : "No custom"; }
-    Object.entries(S.custom).forEach(([k, v]) => {
-        const name = typeof v === "string" ? k : (v.n || k);
-        const d = document.createElement("div"); d.className = "bi";
-        const t = document.createElement("span"); t.className = "bt"; t.textContent = "!" + k;
-        const m = document.createElement("span"); m.className = "nm"; m.textContent = name;
-        const rm = document.createElement("button"); rm.type = "button"; rm.className = "lnk"; rm.textContent = "Remove"; rm.setAttribute("aria-label", "Remove !" + k);
-        rm.addEventListener("click", () => { delete S.custom[k]; save(); renderBangs(); window.drawDest && drawDest(); });
-        d.append(t, m, rm); ul.append(d);
-    });
-}
-function baseUrl() { return location.href.split(/[?#]/)[0].replace(/[^/]*$/, "index.html"); }
-async function detectBrowser() {
-    const ua = navigator.userAgent;
-    try { if (navigator.brave && await navigator.brave.isBrave()) return "Brave"; } catch { }
-    if (/Edg\//.test(ua)) return "Edge"; if (/OPR\//.test(ua)) return "Opera"; if (/Firefox\//.test(ua)) return "Firefox";
-    if (/Chrome\//.test(ua)) return "Chrome"; if (/Safari\//.test(ua)) return "Safari"; return "Browser";
-}
-const SITE = "Next to Site search, choose Add. Name it {b}, use {b} as the shortcut, and paste your search URL.";
-const MAKE = "Open the \u22EE menu next to {b} and choose Make default.";
-const GUIDE = {
-    Brave: { url: "brave://settings/searchEngines", s2: SITE, s3: MAKE },
-    Chrome: { url: "chrome://settings/searchEngines", s2: SITE, s3: MAKE },
-    Edge: { url: "edge://settings/searchEngines", s2: "Choose Add. Name it {b}, use {b} as the shortcut, and paste your search URL.", s3: "Open the \u2026 menu next to {b} and choose Make default." },
-    Opera: { url: "opera://settings/searchEngines", s2: SITE, s3: MAKE },
-    Firefox: { url: "about:preferences#search", s2: "Under Search Shortcuts, choose Add. Name it {b} and paste your search URL.", s3: "Pick {b} as the default search engine at the top of the page." }
+const SITE_STEP = "Next to Site search, choose Add. Name it {b}, use {b} as the shortcut, and paste your search URL.";
+const MAKE_DEFAULT_STEP = "Open the \u22EE menu next to {b} and choose Make default.";
+const BROWSER_GUIDE = {
+    Brave: { url: "brave://settings/searchEngines", s2: SITE_STEP, s3: MAKE_DEFAULT_STEP },
+    Chrome: { url: "chrome://settings/searchEngines", s2: SITE_STEP, s3: MAKE_DEFAULT_STEP },
+    Edge: {
+        url: "edge://settings/searchEngines",
+        s2: "Choose Add. Name it {b}, use {b} as the shortcut, and paste your search URL.",
+        s3: "Open the \u2026 menu next to {b} and choose Make default."
+    },
+    Opera: { url: "opera://settings/searchEngines", s2: SITE_STEP, s3: MAKE_DEFAULT_STEP },
+    Firefox: {
+        url: "about:preferences#search",
+        s2: "Under Search Shortcuts, choose Add. Name it {b} and paste your search URL.",
+        s3: "Pick {b} as the default search engine at the top of the page."
+    }
 };
+
+const $ = selector => document.querySelector(selector);
+const has = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
+
+function make(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text != null) node.textContent = text;
+    return node;
+}
+
+const store = {
+    get(key, fallback) {
+        try {
+            const value = localStorage.getItem(key);
+            return value == null ? fallback : JSON.parse(value);
+        } catch {
+            return fallback;
+        }
+    },
+    set(key, value) {
+        try {
+            localStorage.setItem(key, JSON.stringify(value));
+        } catch { }
+    }
+};
+
+function validBangUrl(url) {
+    if (typeof url !== "string" || !/^https:\/\//i.test(url) || !TOKEN_TEST.test(url)) return false;
+    try {
+        new URL(url.replace(TOKEN_ALL, "x"));
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+function cleanCustom(source) {
+    const out = {};
+    if (!source || typeof source !== "object") return out;
+    for (const [key, value] of Object.entries(source)) {
+        const bang = typeof value === "string" ? { n: key, u: value } : value;
+        if (/^[a-z0-9]{1,12}$/.test(key) && key !== "ai" && bang && validBangUrl(bang.u)) {
+            out[key] = { n: String(bang.n || key), u: bang.u };
+        }
+    }
+    return out;
+}
+
+function cleanSettings(data, base) {
+    const result = Object.assign({}, base);
+    if (!data || typeof data !== "object" || Array.isArray(data)) return result;
+    if (typeof data.engine === "string" && has(ENGINES, data.engine)) result.engine = data.engine;
+    if (typeof data.assistant === "string" && (data.assistant === "off" || has(AIS, data.assistant))) result.assistant = data.assistant;
+    if (["system", "light", "dark"].includes(data.theme)) result.theme = data.theme;
+    if (["off", "near"].includes(data.location)) result.location = data.location;
+    if (MAP_IDS.includes(data.maps)) result.maps = data.maps;
+    if (["on", "off"].includes(data.answers)) result.answers = data.answers;
+    if (data.custom !== undefined) result.custom = Object.assign({}, result.custom, cleanCustom(data.custom));
+    return result;
+}
+
+const settings = cleanSettings(store.get(KEY, store.get(LEGACY_KEY, null)), DEFAULTS);
+const save = () => store.set(KEY, settings);
+
+const encode = text => encodeURIComponent(String(text).replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, "\uFFFD"));
+const fill = (url, text) => url.replace(TOKEN_ALL, () => encode(text));
+const originOf = url => new URL(url.replace(TOKEN_ALL, "")).origin;
+
+function aiDestination(text) {
+    const [label, url] = AIS[settings.assistant] || AIS.chatgpt;
+    return { type: "ai", label, url: text ? fill(url, text) : originOf(url) };
+}
+
+function resolve(raw) {
+    const query = raw.trim();
+    if (!query) return null;
+
+    const bangs = Object.assign(Object.create(null), BANGS);
+    for (const [key, bang] of Object.entries(settings.custom)) bangs[key] = [bang.n, bang.u];
+
+    const words = query.split(/\s+/);
+    const first = words[0];
+    const last = words[words.length - 1];
+    const bangName = word => word.slice(1).toLowerCase();
+    const isKnown = word => word.startsWith("!") && (bangName(word) in bangs || bangName(word) === "ai");
+    const isGeneric = word => /^![a-z0-9]{2,}$/i.test(word);
+
+    const index = isKnown(first) ? 0 : isKnown(last) ? words.length - 1 : -1;
+    if (index > -1) {
+        const name = bangName(words[index]);
+        const rest = words.filter((_, i) => i !== index).join(" ");
+        if (name === "ai") return aiDestination(rest);
+        const [label, url] = bangs[name];
+        return { type: "bang", tag: "!" + name, label, url: rest ? fill(url, rest) : originOf(url) };
+    }
+
+    if (isGeneric(first) || isGeneric(last)) {
+        const word = isGeneric(first) ? first : last;
+        return { type: "bang", tag: "!" + bangName(word), label: "DuckDuckGo", url: "https://duckduckgo.com/?q=" + encode(query) };
+    }
+
+    if (query.endsWith("?") && settings.assistant !== "off") return aiDestination(query);
+
+    const [label, url] = ENGINES[settings.engine];
+    return { type: "search", label, url: fill(url, query) };
+}
+
+let currentTheme = "dark";
+const darkQuery = matchMedia("(prefers-color-scheme: dark)");
+
+function applyTheme() {
+    currentTheme = settings.theme === "system" ? (darkQuery.matches ? "dark" : "light") : settings.theme;
+    document.documentElement.setAttribute("data-theme", currentTheme);
+    $('meta[name="theme-color"]').setAttribute("content", currentTheme === "dark" ? "#0b0c0d" : "#fbfdfd");
+    redrawAll();
+}
+
+darkQuery.addEventListener("change", () => {
+    if (settings.theme === "system") applyTheme();
+});
+
+const pxNodes = new Set();
+
+function renderPx(node) {
+    if (!node.dataset.t) node.dataset.t = node.textContent.trim();
+    const runs = node._runs || [[node.dataset.t, null]];
+    node.replaceChildren();
+    runs.forEach(([text, color]) => {
+        const span = document.createElement("span");
+        if (color === "acc") span.className = "acc";
+        span.textContent = text;
+        node.append(span);
+    });
+    if (!node.closest("h1")) node.setAttribute("aria-label", runs.map(run => run[0]).join(""));
+}
+
+function px(node, runs) {
+    if (runs) node._runs = runs;
+    pxNodes.add(node);
+    renderPx(node);
+}
+
+function redrawPx() {
+    pxNodes.forEach(node => {
+        if (node.isConnected) renderPx(node);
+    });
+}
+
+function initPx() {
+    document.querySelectorAll("[data-px]").forEach(node => {
+        if (node.hasAttribute("data-brand")) node.textContent = BRAND;
+        pxNodes.add(node);
+        renderPx(node);
+    });
+}
+
+const CLOUD_PALETTE = {
+    dark: ["#08202c", "#0e3b50", "#1b6683", "#3a96b8", "#8dd2e8", "#dcf7ff"],
+    light: ["#e6f3f7", "#cfe7ee", "#a6d2e0", "#6fb2cb", "#3a88a8", "#1d5f7c"]
+};
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + .5) / 16);
+
+const hexToRgb = hex => [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
+const smoothstep = (a, b, x) => {
+    const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+    return t * t * (3 - 2 * t);
+};
+const gauss = (x, y, cx, cy, sx, sy) => Math.exp(-(((x - cx) / sx) ** 2 + ((y - cy) / sy) ** 2));
+
+function hash(x, y, seed) {
+    let h = Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(seed | 0, 1442695041);
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
+}
+
+function valueNoise(x, y, seed) {
+    const xi = Math.floor(x), yi = Math.floor(y);
+    const xf = x - xi, yf = y - yi;
+    const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+    const a = hash(xi, yi, seed), b = hash(xi + 1, yi, seed), c = hash(xi, yi + 1, seed), d = hash(xi + 1, yi + 1, seed);
+    return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+}
+
+function layeredNoise(x, y, seed, octaves, shape) {
+    let total = 0, amplitude = .5, norm = 0;
+    for (let i = 0; i < octaves; i++) {
+        total += amplitude * shape(valueNoise(x, y, seed + i));
+        norm += amplitude;
+        x = x * 2.07 + 11.3;
+        y = y * 2.07 + 7.1;
+        amplitude *= .5;
+    }
+    return total / norm;
+}
+
+const fbm = (x, y, seed, octaves = 5) => layeredNoise(x, y, seed, octaves, n => n);
+const billow = (x, y, seed, octaves = 5) => layeredNoise(x, y, seed, octaves, n => Math.abs(n * 2 - 1));
+
+function density(x, y, aspect, preset) {
+    const wx = x + .05 * (fbm(x * 2.2 * aspect, y * 2.2, 3, 3) - .5);
+    const wy = y + .05 * (fbm(x * 2.2 * aspect + 9, y * 2.2 + 4, 5, 3) - .5);
+    const shape = preset.shape(wx, wy);
+    if (shape <= .01) return 0;
+    const n = 1 - billow(wx * preset.fx * aspect, wy * preset.fy, preset.seed, 5);
+    const m = fbm(wx * preset.fx * .6 * aspect + 5, wy * preset.fy * .6, preset.seed + 9, 4);
+    return Math.max(0, Math.min(1, (shape * 1.55 - .28) + (n - .5) * preset.amp + (m - .5) * .30));
+}
+
+function cloudField(preset) {
+    if (preset.custom) return preset.custom;
+    const step = .012, lx = .7 * step, ly = -.7 * step;
+    return (x, y, aspect) => {
+        const d = density(x, y, aspect, preset);
+        const lit = density(x + lx, y + ly, aspect, preset);
+        const shade = Math.max(-.6, Math.min(1, (d - lit) * 7));
+        let v = (d > .08 ? .06 + .11 * d : d * .9) + shade * .21 * Math.min(1, d * 3) + Math.max(0, d - .45) * .09 + (preset.boost ? preset.boost(x, y, d) : 0);
+        v *= preset.fade ? preset.fade(x, y) : 1;
+        return d <= 0 ? (preset.haze ? preset.haze(x, y, aspect) : 0) : Math.max(0, v);
+    };
+}
+
+function paintCloud(canvas, preset, pixel) {
+    const w = Math.max(1, Math.ceil(canvas.clientWidth / pixel));
+    const h = Math.max(1, Math.ceil(canvas.clientHeight / pixel));
+    if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+    }
+    const ctx = canvas.getContext("2d");
+    const palette = CLOUD_PALETTE[currentTheme].map(hexToRgb);
+    const levels = palette.length;
+    const image = ctx.createImageData(w, h);
+    const data = image.data;
+    const aspect = w / h;
+    const field = cloudField(preset);
+    for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+            const v = field(x / w, y / h, aspect);
+            if (v <= .02) continue;
+            const scaled = Math.min(v, .999) * levels;
+            let level = Math.floor(scaled);
+            if (scaled - level > BAYER[(y & 3) * 4 + (x & 3)]) level++;
+            if (level <= 0) continue;
+            const color = palette[Math.min(level, levels) - 1];
+            const k = (y * w + x) * 4;
+            data[k] = color[0];
+            data[k + 1] = color[1];
+            data[k + 2] = color[2];
+            data[k + 3] = 255;
+        }
+    }
+    ctx.putImageData(image, 0, 0);
+}
+
+const CLOUD_PRESETS = {
+    hero: {
+        seed: 7, fx: 2.9, fy: 2.9, amp: .6,
+        shape: (x, y) => Math.max(
+            1.0 * gauss(x, y, .47, .03, .055, .22),
+            .9 * gauss(x, y, .50, .12, .075, .13),
+            .85 * gauss(x, y, .45, .23, .15, .10),
+            .9 * gauss(x, y, .09, .30, .15, .11),
+            .8 * gauss(x, y, .15, .41, .12, .07),
+            .75 * gauss(x, y, .03, .21, .08, .10),
+            .7 * gauss(x, y, .25, .29, .08, .08),
+            .25 * gauss(x, y, .88, .48, .10, .14),
+            .22 * gauss(x, y, .55, .58, .32, .09)
+        ),
+        boost: (x, y, d) => d * .46 * gauss(x, y, .50, .04, .05, .13) * (.4 + .9 * Math.max(0, x - .45) * 6),
+        fade: (x, y) => 1 - smoothstep(.55, .92, y),
+        haze: (x, y, aspect) => {
+            const n = fbm(x * 7 * aspect, y * 7, 21, 3);
+            return (n > .55 ? (n - .55) * 1.1 : 0) * gauss(x, y, .5, .64, .5, .2) * .4;
+        }
+    },
+    card: {
+        seed: 3, fx: 3.2, fy: 3.2, amp: .6,
+        shape: (x, y) => Math.max(
+            .95 * gauss(x, y, .17, .10, .09, .16),
+            .95 * gauss(x, y, .22, .28, .10, .14),
+            .95 * gauss(x, y, .31, .47, .11, .13),
+            1.0 * gauss(x, y, .43, .66, .13, .12),
+            1.0 * gauss(x, y, .55, .79, .15, .10),
+            .9 * gauss(x, y, .75, .90, .20, .08),
+            .25 * gauss(x, y, .55, .40, .30, .30)
+        ),
+        boost: (x, y, d) => d * .30 * gauss(x, y, .5, .72, .12, .12)
+    },
+    foot: {
+        custom: (x, y, aspect) => {
+            const n = fbm(x * 3 * aspect, y * 6 + 11, 1, 4);
+            const ridge = .46 - .2 * x + .06 * (fbm(x * 4, 3, 2, 3) - .5);
+            const band = smoothstep(ridge - .14, ridge + .04, y) * (1 - smoothstep(.5, .6, y));
+            let v = band * (.03 + .34 * n) * (.55 + .8 * x) - .02;
+            if (n > .66 && x > .5) v += band * .12;
+            if (y > .70 && y < .86) {
+                const row = Math.floor(y * 70);
+                const rowSeed = hash(row, 7, 2);
+                const run = valueNoise(x * 14 + rowSeed * 40, row * .3, 4);
+                v = rowSeed > .45 ? (.09 + .2 * rowSeed) * (run > .3 ? 1 : .15) : 0;
+                if (y > .77 && y < .80 && x > .74 && x < .9) v = .5;
+            }
+            return v;
+        }
+    }
+};
+
+const cloudCanvases = [];
+const pixelSize = () => innerWidth < 700 ? 4 : 5;
+
+function drawCloud(canvas, preset) {
+    try {
+        paintCloud(canvas, preset, pixelSize());
+    } catch (error) {
+        console.error(error);
+    }
+}
+
+function mountCloud(selector, preset) {
+    const canvas = $(selector);
+    cloudCanvases.push([canvas, preset]);
+    drawCloud(canvas, preset);
+}
+
+function redrawAll() {
+    cloudCanvases.forEach(([canvas, preset]) => drawCloud(canvas, preset));
+    redrawPx();
+}
+
+let resizeTimer;
+addEventListener("resize", () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(redrawAll, 120);
+});
+
+function icon(name) {
+    const node = make("span", "i i-" + name);
+    node.setAttribute("aria-hidden", "true");
+    return node;
+}
+
+function pill(verb, label, tag) {
+    const node = make("span", "pill");
+    node.append(icon("corner-arrow"));
+    node.append(document.createTextNode((verb ? verb + " " : "") + label));
+    if (tag) node.append(make("span", "vs"), make("span", null, tag));
+    return node;
+}
+
+function bangRow(tag, name, action) {
+    const row = make("div", "bi");
+    row.append(make("span", "bt", "!" + tag), make("span", "nm", name));
+    if (action) row.append(action);
+    return row;
+}
+
 async function writeClipboard(text) {
-    try { await navigator.clipboard.writeText(text); return true; } catch { }
-    const t = document.createElement("textarea");
-    t.value = text; t.setAttribute("readonly", ""); t.style.cssText = "position:fixed;top:0;left:0;opacity:0";
-    document.body.append(t); t.select();
+    try {
+        await navigator.clipboard.writeText(text);
+        return true;
+    } catch { }
+    const field = document.createElement("textarea");
+    field.value = text;
+    field.setAttribute("readonly", "");
+    field.style.cssText = "position:fixed;top:0;left:0;opacity:0";
+    document.body.append(field);
+    field.select();
     let ok = false;
-    try { ok = document.execCommand("copy"); } catch { }
-    t.remove();
+    try {
+        ok = document.execCommand("copy");
+    } catch { }
+    field.remove();
     return ok;
 }
-async function copyTxt(text, btn, done) {
+
+async function copyText(text, button, doneLabel) {
     const ok = await writeClipboard(text);
-    const old = btn.dataset.old || btn.textContent; btn.dataset.old = old;
-    btn.textContent = ok ? done : "Copy failed";
-    clearTimeout(btn._t); btn._t = setTimeout(() => btn.textContent = old, 1500);
+    const original = button.dataset.old || button.textContent;
+    button.dataset.old = original;
+    button.textContent = ok ? doneLabel : "Copy failed";
+    clearTimeout(button._t);
+    button._t = setTimeout(() => { button.textContent = original; }, 1500);
 }
-async function renderBrowser() {
-    const b = await detectBrowser(), g = GUIDE[b], me = BRAND.toLowerCase();
-    $("#bbadge").textContent = b; $("#surl").textContent = baseUrl() + "?q=%s";
-    const host = $("#bsteps"); host.replaceChildren();
-    if (!g) {
-        const p = document.createElement("p"); p.className = "sd"; p.style.margin = "0";
-        p.textContent = b === "Safari" ? "Safari only allows its built-in search engines, so " + me + " can\u2019t be set as the default there." : "Open your browser\u2019s search engine settings, add a custom engine and paste your search URL.";
-        host.append(p); return;
-    }
-    const ol = document.createElement("ol"); ol.className = "steps";
-    const step = (n, text, extra) => {
-        const li = document.createElement("li"), c = document.createElement("span"), t = document.createElement("div");
-        c.className = "n"; c.textContent = n; t.className = "st"; t.append(text); if (extra) t.append(extra);
-        li.append(c, t); ol.append(li);
-    };
-    const cmd = document.createElement("div"); cmd.className = "cmd";
-    const cc = document.createElement("span"); cc.textContent = g.url;
-    const cb = document.createElement("button"); cb.type = "button"; cb.className = "lnk"; cb.textContent = "Copy";
-    cb.addEventListener("click", () => copyTxt(g.url, cb, "Copied")); cmd.append(cc, cb);
-    step(1, "Paste this into your address bar to open search engine settings.", cmd);
-    step(2, g.s2.replaceAll("{b}", me)); step(3, g.s3.replaceAll("{b}", me));
-    host.append(ol);
-}
+
 function initSpy() {
-    const side = $(".side"); if (!side) return;
-    const links = [...side.querySelectorAll("a")], map = new Map(links.map(l => [l.getAttribute("href").slice(1), l]));
-    const secs = [...map.keys()].map(id => document.getElementById(id)).filter(Boolean);
+    const side = $(".side");
+    const links = [...side.querySelectorAll("a")];
+    const linkById = new Map(links.map(link => [link.getAttribute("href").slice(1), link]));
+    const sections = [...linkById.keys()].map(id => document.getElementById(id));
     let last = null;
-    const upd = () => {
-        let cur = secs[0];
-        secs.forEach(s => { if (s.getBoundingClientRect().top <= 150) cur = s; });
-        if (innerHeight + scrollY >= document.documentElement.scrollHeight - 4) cur = secs[secs.length - 1];
-        if (!cur || cur.id === last) return;
-        last = cur.id;
-        links.forEach(l => l.classList.toggle("on", l === map.get(cur.id)));
-        const l = map.get(cur.id);
-        if (side.scrollWidth > side.clientWidth) side.scrollTo({ left: l.offsetLeft - side.clientWidth / 2 + l.clientWidth / 2, behavior: "smooth" });
-    };
-    addEventListener("scroll", upd, { passive: true }); addEventListener("resize", upd); upd();
-}
-function initSettings() {
-    document.querySelectorAll(".bn").forEach(n => n.textContent = BRAND);
-    $("#copy").addEventListener("click", () => copyTxt($("#surl").textContent, $("#copy"), "Copied"));
-    const BMSG = "Use {query} where the search terms belong.";
-    ["#bn", "#bname", "#bu"].forEach(i => $(i).addEventListener("input", () => $("#bmsg").textContent = BMSG));
-    $("#badd").addEventListener("click", () => {
-        const n = $("#bn").value.trim().replace(/^!/, "").toLowerCase(), nm = $("#bname").value.trim() || n, u = $("#bu").value.trim(), m = $("#bmsg");
-        if (!/^[a-z0-9]{1,12}$/.test(n)) { m.textContent = "Shortcuts use 1 to 12 letters or numbers."; return; }
-        if (n === "ai") { m.textContent = "!ai is reserved for asking AI."; return; }
-        if (!/^https:\/\//i.test(u) || !/\{query\}|%s/.test(u)) { m.textContent = "The URL must start with https:// and include {query}."; return; }
-        if (!validBangUrl(u)) { m.textContent = "That URL is not valid."; return; }
-        S.custom[n] = { n: nm, u }; save(); renderBangs();
-        $("#bn").value = ""; $("#bname").value = ""; $("#bu").value = ""; m.textContent = "Added !" + n + ".";
-    });
-    $("#exp").addEventListener("click", () => { $("#bk").value = JSON.stringify(S); $("#kmsg").textContent = "Copy this text and import it on another device."; });
-    $("#imp").addEventListener("click", () => {
-        let d;
-        try { d = JSON.parse($("#bk").value); } catch { d = null; }
-        if (!d || typeof d !== "object" || Array.isArray(d)) { $("#kmsg").textContent = "That text is not a valid export."; return; }
-        Object.assign(S, cleanSettings(d, S));
-        save(); applyTheme(); renderSettings(); $("#kmsg").textContent = "Settings imported.";
-    });
-    renderSettings(); renderBrowser();
-    $("#host").textContent = location.hostname || BRAND.toLowerCase();
-    mountCloud("#headCloud", CLOUD.card, PX);
-    mountCloud("#footCloud", CLOUD.foot, PX);
-    initSpy();
-    // layout shifts after rendering, so jump to the requested section again
-    const el = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
-    if (el) el.scrollIntoView({ block: "start" });
-}
 
-const ARR = '<svg aria-hidden="true" viewBox="0 0 20 20" width="12" height="12" fill="none"><path d="M5 4v6a2 2 0 0 0 2 2h8m-3-3 3 3-3 3" stroke="currentColor" stroke-width="1.7"/></svg>';
-function pill(verb, label, tag) {
-    const s = document.createElement("span"); s.className = "pill"; s.insertAdjacentHTML("beforeend", ARR);
-    s.append(document.createTextNode((verb ? verb + " " : "") + label));
-    if (tag) { const v = document.createElement("span"); v.className = "vs"; const g = document.createElement("span"); g.textContent = tag; s.append(v, g); }
-    return s;
-}
-
-/* ================================================================ home */
-function initHome() {
-    const q = $("#q"), dest = $("#dest"), chip = $("#chip"), menu = $("#menu");
-    window.drawDest = function () {
-        const n = (ENGINES[S.engine] || ENGINES.google)[0];
-        $("#chiplabel").textContent = n; $("#chipmark").textContent = n[0];
-        const r = resolve(q.value);
-        if (!r) { const a = document.createElement("a"); a.className = "how"; a.href = "info.html#tips"; a.textContent = "! How bangs work"; dest.replaceChildren(a); return; }
-        dest.replaceChildren(pill(r.type === "ai" ? "Ask" : r.type === "bang" ? "Go to" : "Search with", r.label, r.tag || (r.type === "ai" ? "?" : "")));
-    };
-    const answers = window.initAnswers && initAnswers({
-        input: q,
-        card: $("#ans"),
-        enabled: () => S.answers !== "off",
-        isPlain: v => { const r = resolve(v); return !!r && r.type === "search"; }
-    });
-    window.refreshAnswers = answers ? answers.refresh : null;
-    const baseDraw = window.drawDest;
-    window.drawDest = function () { baseDraw(); window.refreshAnswers && refreshAnswers(); };
-    const closeMenu = () => { menu.hidden = true; chip.setAttribute("aria-expanded", "false"); };
-    chip.addEventListener("click", e => {
-        e.stopPropagation(); if (!menu.hidden) return closeMenu();
-        menu.replaceChildren();
-        Object.entries(ENGINES).forEach(([k, v]) => {
-            const b = document.createElement("button"); b.type = "button"; b.setAttribute("role", "menuitemradio"); b.setAttribute("aria-checked", String(k === S.engine)); b.textContent = v[0];
-            b.addEventListener("click", () => { S.engine = k; save(); closeMenu(); drawDest(); q.focus(); }); menu.append(b);
+    const update = () => {
+        let current = sections[0];
+        sections.forEach(section => {
+            if (section.getBoundingClientRect().top <= 150) current = section;
         });
-        menu.hidden = false; chip.setAttribute("aria-expanded", "true");
-        const sel = menu.querySelector('[aria-checked="true"]') || menu.querySelector("button"); if (sel) sel.focus();
-    });
-    menu.addEventListener("keydown", e => {
-        const items = [...menu.querySelectorAll("button")], i = items.indexOf(document.activeElement);
-        if (e.key === "ArrowDown") { e.preventDefault(); items[(i + 1) % items.length].focus(); }
-        else if (e.key === "ArrowUp") { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
-        else if (e.key === "Home") { e.preventDefault(); items[0].focus(); }
-        else if (e.key === "End") { e.preventDefault(); items[items.length - 1].focus(); }
-        else if (e.key === "Escape") { e.stopPropagation(); closeMenu(); chip.focus(); }
-        else if (e.key === "Tab") closeMenu();
-    });
-    document.addEventListener("click", e => { if (!menu.contains(e.target)) closeMenu(); });
-    document.addEventListener("keydown", e => { if (e.key === "Escape") closeMenu(); });
-    const go = () => {
-        if (q.value.trim().toLowerCase() === "!down") { q.value = ""; drawDest(); location.href = "info.html"; return; }
-        const r = resolve(q.value); if (r) location.href = r.url; else q.focus();
+        if (innerHeight + scrollY >= document.documentElement.scrollHeight - 4) current = sections[sections.length - 1];
+        if (current.id === last) return;
+        last = current.id;
+        links.forEach(link => link.classList.toggle("on", link === linkById.get(current.id)));
+        const active = linkById.get(current.id);
+        if (side.scrollWidth > side.clientWidth) {
+            side.scrollTo({ left: active.offsetLeft - side.clientWidth / 2 + active.clientWidth / 2, behavior: "smooth" });
+        }
     };
-    q.addEventListener("input", drawDest);
-    q.addEventListener("keydown", e => {
-        if (e.isComposing || e.keyCode === 229) return;
-        if (e.key === "Enter") go();
-        if (e.key === "Escape") { q.value = ""; drawDest(); }
+
+    addEventListener("scroll", update, { passive: true });
+    addEventListener("resize", update);
+    update();
+}
+
+function initDocPage() {
+    $("#host").textContent = location.hostname || BRAND.toLowerCase();
+    mountCloud("#headCloud", CLOUD_PRESETS.card);
+    mountCloud("#footCloud", CLOUD_PRESETS.foot);
+    initSpy();
+}
+
+function cards(host, items, current, onPick) {
+    host.replaceChildren();
+    items.forEach(item => {
+        const button = make("button", "opt" + (item.dot ? " sm" : ""));
+        button.type = "button";
+        button.setAttribute("role", "radio");
+        button.setAttribute("aria-checked", String(item.id === current));
+
+        const icon = make("span", "ic");
+        icon.setAttribute("aria-hidden", "true");
+        if (item.dot) {
+            icon.classList.add("dotic");
+            icon.style.setProperty("--dot", item.dot);
+        } else {
+            icon.textContent = item.ic;
+        }
+
+        const text = make("span", "tx");
+        text.append(make("b", null, item.name), make("small", null, item.sub));
+        button.append(icon, text);
+
+        if (!item.dot) {
+            const radio = make("span", "rd");
+            radio.setAttribute("aria-hidden", "true");
+            button.append(radio);
+        }
+
+        button.addEventListener("click", () => onPick(item.id));
+        host.append(button);
+    });
+}
+
+function renderSettings() {
+    const pick = key => id => {
+        settings[key] = id;
+        save();
+        renderSettings();
+    };
+    const setBadge = (key, text) => { $('[data-cur="' + key + '"]').textContent = text; };
+
+    cards($("#o-theme"), THEMES, settings.theme, id => {
+        settings.theme = id;
+        save();
+        applyTheme();
+        renderSettings();
+    });
+    cards($("#o-engine"), Object.entries(ENGINES).map(([key, [name]]) => ({ id: key, ic: name[0], name, sub: ENGINE_SITES[key] })), settings.engine, pick("engine"));
+    cards($("#o-ai"), [
+        ...Object.entries(AIS).map(([key, [name]]) => ({ id: key, ic: AI_META[key][0], name, sub: AI_META[key][1] })),
+        { id: "off", ic: "-", name: "Off", sub: "Questions search as usual" }
+    ], settings.assistant, pick("assistant"));
+    cards($("#o-answers"), [
+        { id: "on", ic: "+", name: "On", sub: "Wikipedia and Wikidata" },
+        { id: "off", ic: "-", name: "Off", sub: "Nothing sent while typing" }
+    ], settings.answers, pick("answers"));
+    cards($("#o-loc"), LOCATIONS, settings.location, pick("location"));
+    cards($("#o-maps"), MAPS, settings.maps, pick("maps"));
+
+    const featured = $("#featured");
+    featured.replaceChildren();
+    FEATURED_BANGS.forEach(([key, name]) => featured.append(bangRow(key, name)));
+
+    setBadge("theme", THEMES.find(theme => theme.id === settings.theme).name);
+    setBadge("engine", ENGINES[settings.engine][0]);
+    setBadge("assistant", settings.assistant === "off" ? "Off" : AIS[settings.assistant][0]);
+    setBadge("answers", settings.answers === "off" ? "Off" : "On");
+    setBadge("places", settings.location === "near" ? "Near me" : "Off");
+    setBadge("maps", MAPS.find(map => map.id === settings.maps).name);
+    renderBangs();
+}
+
+function renderBangs() {
+    const list = $("#blist");
+    list.replaceChildren();
+    const count = Object.keys(settings.custom).length;
+    $('[data-cur="bangs"]').textContent = count ? count + " custom" : "No custom";
+    Object.entries(settings.custom).forEach(([key, bang]) => {
+        const remove = make("button", "lnk", "Remove");
+        remove.type = "button";
+        remove.setAttribute("aria-label", "Remove !" + key);
+        remove.addEventListener("click", () => {
+            delete settings.custom[key];
+            save();
+            renderBangs();
+        });
+        list.append(bangRow(key, bang.n, remove));
+    });
+}
+
+async function detectBrowser() {
+    const ua = navigator.userAgent;
+    try {
+        if (navigator.brave && await navigator.brave.isBrave()) return "Brave";
+    } catch { }
+    if (/Edg\//.test(ua)) return "Edge";
+    if (/OPR\//.test(ua)) return "Opera";
+    if (/Firefox\//.test(ua)) return "Firefox";
+    if (/Chrome\//.test(ua)) return "Chrome";
+    if (/Safari\//.test(ua)) return "Safari";
+    return "Browser";
+}
+
+const baseUrl = () => location.href.split(/[?#]/)[0].replace(/[^/]*$/, "index.html");
+
+async function renderBrowser() {
+    const browser = await detectBrowser();
+    const guide = BROWSER_GUIDE[browser];
+    const name = BRAND.toLowerCase();
+    $("#bbadge").textContent = browser;
+    $("#surl").textContent = baseUrl() + "?q=%s";
+
+    const host = $("#bsteps");
+    host.replaceChildren();
+
+    if (!guide) {
+        host.append(make("p", "sd", browser === "Safari"
+            ? "Safari only allows its built-in search engines, so " + name + " can\u2019t be set as the default there."
+            : "Open your browser\u2019s search engine settings, add a custom engine and paste your search URL."));
+        return;
+    }
+
+    const list = make("ol", "steps");
+    const addStep = (number, text, extra) => {
+        const body = make("div", "st");
+        body.append(text);
+        if (extra) body.append(extra);
+        const item = make("li");
+        item.append(make("span", "n", number), body);
+        list.append(item);
+    };
+
+    const copy = make("button", "lnk", "Copy");
+    copy.type = "button";
+    copy.addEventListener("click", () => copyText(guide.url, copy, "Copied"));
+    const command = make("div", "cmd");
+    command.append(make("span", null, guide.url), copy);
+
+    addStep(1, "Paste this into your address bar to open search engine settings.", command);
+    addStep(2, guide.s2.replaceAll("{b}", name));
+    addStep(3, guide.s3.replaceAll("{b}", name));
+    host.append(list);
+}
+
+function initSettings() {
+    const message = $("#bmsg");
+    const DEFAULT_MESSAGE = "Use {query} where the search terms belong.";
+    ["#bn", "#bname", "#bu"].forEach(selector => {
+        $(selector).addEventListener("input", () => { message.textContent = DEFAULT_MESSAGE; });
+    });
+
+    $("#copy").addEventListener("click", () => copyText($("#surl").textContent, $("#copy"), "Copied"));
+
+    $("#badd").addEventListener("click", () => {
+        const shortcut = $("#bn").value.trim().replace(/^!/, "").toLowerCase();
+        const name = $("#bname").value.trim() || shortcut;
+        const url = $("#bu").value.trim();
+        if (!/^[a-z0-9]{1,12}$/.test(shortcut)) { message.textContent = "Shortcuts use 1 to 12 letters or numbers."; return; }
+        if (shortcut === "ai") { message.textContent = "!ai is reserved for asking AI."; return; }
+        if (!/^https:\/\//i.test(url) || !TOKEN_TEST.test(url)) { message.textContent = "The URL must start with https:// and include {query}."; return; }
+        if (!validBangUrl(url)) { message.textContent = "That URL is not valid."; return; }
+        settings.custom[shortcut] = { n: name, u: url };
+        save();
+        renderBangs();
+        $("#bn").value = "";
+        $("#bname").value = "";
+        $("#bu").value = "";
+        message.textContent = "Added !" + shortcut + ".";
+    });
+
+    $("#exp").addEventListener("click", () => {
+        $("#bk").value = JSON.stringify(settings);
+        $("#kmsg").textContent = "Copy this text and import it on another device.";
+    });
+
+    $("#imp").addEventListener("click", () => {
+        let data;
+        try {
+            data = JSON.parse($("#bk").value);
+        } catch {
+            data = null;
+        }
+        if (!data || typeof data !== "object" || Array.isArray(data)) {
+            $("#kmsg").textContent = "That text is not a valid export.";
+            return;
+        }
+        Object.assign(settings, cleanSettings(data, settings));
+        save();
+        applyTheme();
+        renderSettings();
+        $("#kmsg").textContent = "Settings imported.";
+    });
+
+    renderSettings();
+    renderBrowser();
+    initDocPage();
+
+    const target = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    if (target) target.scrollIntoView({ block: "start" });
+}
+
+function initInfo() {
+    EXAMPLES.forEach(([text, site, tag]) => {
+        const tip = make("button", "tip");
+        tip.type = "button";
+        tip.setAttribute("aria-label", text + " \u2014 try this search");
+
+        const arrow = make("span", "ta");
+        arrow.setAttribute("aria-hidden", "true");
+        arrow.append(icon("arrow-right"));
+
+        const footer = make("span", "tf");
+        footer.append(pill("", site, tag), arrow);
+        tip.append(make("span", "tq", text), footer);
+        tip.addEventListener("click", () => { location.href = "index.html?try=" + encodeURIComponent(text); });
+        $("#examples").append(tip);
+    });
+
+    POPULAR_BANGS.forEach(key => $("#popular").append(bangRow(key, BANGS[key][0])));
+    initDocPage();
+}
+
+function initLogin() {
+    initDocPage();
+
+    const title = $("#ltitle"), subtitle = $("#lsub"), button = $("#lbtn"), alt = $("#lalt");
+    const nameRow = $("#namerow"), message = $("#lmsg");
+    const password = $("#lpass"), toggle = $("#ptoggle");
+    const tabs = { create: $("#tab-create"), signin: $("#tab-signin") };
+    let mode = "create";
+
+    function setMode(next) {
+        mode = next;
+        message.textContent = "";
+        const creating = next === "create";
+        title.textContent = creating ? "Create your account" : "Welcome back";
+        subtitle.textContent = creating ? "Optional. Sync your setup across browsers and devices." : "Sign in to sync your setup across browsers and devices.";
+        button.textContent = creating ? "Create account" : "Sign in";
+        nameRow.hidden = !creating;
+        $("#lname").required = creating;
+        password.autocomplete = creating ? "new-password" : "current-password";
+        document.title = (creating ? "Create your account" : "Sign in") + " \u2014 " + BRAND;
+        Object.entries(tabs).forEach(([key, tab]) => {
+            tab.setAttribute("aria-selected", String(key === next));
+            tab.classList.toggle("on", key === next);
+        });
+
+        const switcher = make("button", null, creating ? "Sign in" : "Create account");
+        switcher.type = "button";
+        switcher.addEventListener("click", () => setMode(creating ? "signin" : "create"));
+        alt.replaceChildren(document.createTextNode(creating ? "Already have an account? " : "New here? "), switcher);
+    }
+
+    tabs.create.addEventListener("click", () => setMode("create"));
+    tabs.signin.addEventListener("click", () => setMode("signin"));
+    setMode(location.hash === "#signin" ? "signin" : "create");
+
+    toggle.addEventListener("click", () => {
+        const show = password.type === "password";
+        password.type = show ? "text" : "password";
+        toggle.setAttribute("aria-pressed", String(show));
+        toggle.setAttribute("aria-label", show ? "Hide password" : "Show password");
+    });
+
+    $("#lform").addEventListener("submit", event => {
+        event.preventDefault();
+        if (mode === "create" && !$("#lname").value.trim()) { message.textContent = "Please enter your name."; return; }
+        if (!/^\S+@\S+\.\S+$/.test($("#lemail").value.trim())) { message.textContent = "Enter a valid email address."; return; }
+        if (password.value.length < 8) { message.textContent = "Use at least 8 characters for your password."; return; }
+        message.textContent = "Accounts aren\u2019t connected to a server yet, so nothing was sent.";
+    });
+}
+
+function initHome() {
+    const input = $("#q"), dest = $("#dest"), chip = $("#chip"), menu = $("#menu");
+
+    const answers = initAnswers({
+        input,
+        card: $("#ans"),
+        enabled: () => settings.answers !== "off",
+        isPlain: value => {
+            const route = resolve(value);
+            return !!route && route.type === "search";
+        }
+    });
+
+    function drawDest() {
+        const engine = ENGINES[settings.engine][0];
+        $("#chiplabel").textContent = engine;
+        $("#chipmark").textContent = engine[0];
+
+        const route = resolve(input.value);
+        if (route) {
+            const verb = route.type === "ai" ? "Ask" : route.type === "bang" ? "Go to" : "Search with";
+            dest.replaceChildren(pill(verb, route.label, route.tag || (route.type === "ai" ? "?" : "")));
+        } else {
+            const link = make("a", "how", "! How bangs work");
+            link.href = "info.html#tips";
+            dest.replaceChildren(link);
+        }
+        answers.refresh();
+    }
+
+    function closeMenu() {
+        menu.hidden = true;
+        chip.setAttribute("aria-expanded", "false");
+    }
+
+    chip.addEventListener("click", event => {
+        event.stopPropagation();
+        if (!menu.hidden) return closeMenu();
+        menu.replaceChildren();
+        Object.entries(ENGINES).forEach(([key, [name]]) => {
+            const item = make("button", null, name);
+            item.type = "button";
+            item.setAttribute("role", "menuitemradio");
+            item.setAttribute("aria-checked", String(key === settings.engine));
+            item.addEventListener("click", () => {
+                settings.engine = key;
+                save();
+                closeMenu();
+                drawDest();
+                input.focus();
+            });
+            menu.append(item);
+        });
+        menu.hidden = false;
+        chip.setAttribute("aria-expanded", "true");
+        menu.querySelector('[aria-checked="true"]').focus();
+    });
+
+    menu.addEventListener("keydown", event => {
+        const items = [...menu.querySelectorAll("button")];
+        const index = items.indexOf(document.activeElement);
+        if (event.key === "ArrowDown") { event.preventDefault(); items[(index + 1) % items.length].focus(); }
+        else if (event.key === "ArrowUp") { event.preventDefault(); items[(index - 1 + items.length) % items.length].focus(); }
+        else if (event.key === "Home") { event.preventDefault(); items[0].focus(); }
+        else if (event.key === "End") { event.preventDefault(); items[items.length - 1].focus(); }
+        else if (event.key === "Escape") { event.stopPropagation(); closeMenu(); chip.focus(); }
+        else if (event.key === "Tab") closeMenu();
+    });
+
+    document.addEventListener("click", event => {
+        if (!menu.contains(event.target)) closeMenu();
+    });
+    document.addEventListener("keydown", event => {
+        if (event.key === "Escape") closeMenu();
+    });
+
+    function go() {
+        if (input.value.trim().toLowerCase() === "!down") {
+            input.value = "";
+            drawDest();
+            location.href = "info.html";
+            return;
+        }
+        const route = resolve(input.value);
+        if (route) location.href = route.url;
+        else input.focus();
+    }
+
+    input.addEventListener("input", drawDest);
+    input.addEventListener("keydown", event => {
+        if (event.isComposing || event.keyCode === 229) return;
+        if (event.key === "Enter") go();
+        if (event.key === "Escape") {
+            input.value = "";
+            drawDest();
+        }
     });
     addEventListener("pageshow", drawDest);
     $("#go").addEventListener("click", go);
 
-
-    // headline: line 2 rotates
-    const L2 = $("#l2");
-    const LINES = [[["Anywhere you want to go.", null]], [["!gh", "acc"], [" lands on GitHub.", null]], [["!yt", "acc"], [" lands on YouTube.", null]], [["!w", "acc"], [" lands on Wikipedia.", null]]];
-    px($("#l1")); px(L2, LINES[0]);
+    const line2 = $("#l2");
+    px($("#l1"));
+    px(line2, HEADLINES[0]);
     if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
         let i = 0;
         setInterval(() => {
-            L2.classList.add("out");
-            setTimeout(() => { i = (i + 1) % LINES.length; px(L2, LINES[i]); L2.classList.remove("out"); }, 380);
+            line2.classList.add("out");
+            setTimeout(() => {
+                i = (i + 1) % HEADLINES.length;
+                px(line2, HEADLINES[i]);
+                line2.classList.remove("out");
+            }, 380);
         }, 3800);
     }
-    mountCloud("#heroCloud", CLOUD.hero(false), PX);
+
+    mountCloud("#heroCloud", CLOUD_PRESETS.hero);
     drawDest();
+
     const tried = new URLSearchParams(location.search).get("try");
     if (tried && tried.trim()) {
-        q.value = tried.slice(0, 200);
+        input.value = tried.slice(0, 200);
         drawDest();
-        q.focus();
+        input.focus();
         history.replaceState(null, "", location.pathname + location.hash);
     }
 }
 
-/* ================================================================ info (bangs, faq, sync) */
-function initInfo() {
-    [["!w quiet quitting", "Wikipedia", "!w"], ["ambient focus !yt", "YouTube", "!yt"], ["tanstack router !gh", "GitHub", "!gh"]].forEach(([text, site, tag]) => {
-        const b = document.createElement("button"); b.type = "button"; b.className = "tip"; b.setAttribute("aria-label", text + " \u2014 try this search");
-        const l = document.createElement("span"); l.className = "tq"; l.textContent = text;
-        const f = document.createElement("span"); f.className = "tf";
-        const a = document.createElement("span"); a.className = "ta"; a.setAttribute("aria-hidden", "true");
-        a.innerHTML = '<svg viewBox="0 0 20 20" width="15" height="15" fill="none"><path d="M4 10h11M11 6l4 4-4 4" stroke="currentColor" stroke-width="1.4"/></svg>';
-        f.append(pill("", site, tag), a); b.append(l, f);
-        b.addEventListener("click", () => { location.href = "index.html?try=" + encodeURIComponent(text); });
-        $("#examples").append(b);
-    });
-    $("#host").textContent = location.hostname || BRAND.toLowerCase();
-    const pop = $("#popular");
-    if (pop) ["g", "d", "w", "yt", "gh", "r", "so", "mdn", "npm", "a", "maps", "news", "tr", "imdb", "spotify", "hn"].forEach(k => {
-        const d = document.createElement("div"); d.className = "bi";
-        const t = document.createElement("span"); t.className = "bt"; t.textContent = "!" + k;
-        const m = document.createElement("span"); m.className = "nm"; m.textContent = BANGS[k][0];
-        d.append(t, m); pop.append(d);
-    });
-    mountCloud("#headCloud", CLOUD.card, PX);
-    mountCloud("#footCloud", CLOUD.foot, PX);
-    initSpy();
-}
-
-/* =============================================================== login */
-function initLogin() {
-    mountCloud("#bgCloud", CLOUD.card, PX);
-    let mode = "create";
-    const t = $("#ltitle"), sub = $("#lsub"), btn = $("#lbtn"), alt = $("#lalt"), nameRow = $("#namerow"), msg = $("#lmsg");
-    const tabs = { create: $("#tab-create"), signin: $("#tab-signin") };
-    function setMode(m) {
-        mode = m; msg.textContent = "";
-        const c = m === "create";
-        px(t, [[c ? "Create your account" : "Welcome back", null]]);
-        sub.textContent = c ? "Optional. Sync your setup across browsers and devices." : "Sign in to sync your setup across browsers and devices.";
-        btn.textContent = c ? "Create account" : "Sign in";
-        nameRow.hidden = !c; $("#lname").required = c;
-        $("#lpass").autocomplete = c ? "new-password" : "current-password";
-        document.title = (c ? "Create your account" : "Sign in") + " \u2014 " + BRAND;
-        Object.entries(tabs).forEach(([k, b]) => { b.setAttribute("aria-selected", String(k === m)); b.classList.toggle("on", k === m); });
-        alt.replaceChildren(document.createTextNode(c ? "Already have an account? " : "New here? "));
-        const b = document.createElement("button"); b.type = "button"; b.textContent = c ? "Sign in" : "Create account";
-        b.addEventListener("click", () => setMode(c ? "signin" : "create")); alt.append(b);
-    }
-    tabs.create.addEventListener("click", () => setMode("create"));
-    tabs.signin.addEventListener("click", () => setMode("signin"));
-    setMode(location.hash === "#signin" ? "signin" : "create");
-    const pw = $("#lpass"), tg = $("#ptoggle");
-    tg.addEventListener("click", () => {
-        const show = pw.type === "password"; pw.type = show ? "text" : "password";
-        tg.setAttribute("aria-pressed", String(show)); tg.setAttribute("aria-label", show ? "Hide password" : "Show password");
-    });
-    $("#lform").addEventListener("submit", e => {
-        e.preventDefault();
-        if (mode === "create" && !$("#lname").value.trim()) { msg.textContent = "Please enter your name."; return; }
-        if (!/^\S+@\S+\.\S+$/.test($("#lemail").value.trim())) { msg.textContent = "Enter a valid email address."; return; }
-        if (pw.value.length < 8) { msg.textContent = "Use at least 8 characters for your password."; return; }
-        msg.textContent = "Accounts aren\u2019t connected to a server yet, so nothing was sent.";
-    });
-}
-
-/* ================================================================ boot */
 function boot() {
-    document.querySelectorAll("[data-brand]:not([data-px])").forEach(n => n.textContent = BRAND);
+    const onPage = name => document.body.classList.contains("page-" + name);
+
+    document.querySelectorAll("[data-brand]:not([data-px])").forEach(node => { node.textContent = BRAND; });
     applyTheme();
     initPx();
     if ($("#heroCloud")) initHome();
-    if ($("#bgCloud")) initLogin();
-    if (document.body.classList.contains("page-info")) initInfo();
-    if (document.body.classList.contains("page-settings")) initSettings();
-    const p = new URLSearchParams(location.search);
-    if ($("#heroCloud") && p.has("q") && p.get("q").trim()) { const r = resolve(p.get("q")); if (r) location.replace(r.url); }
-    else if (p.has("settings") && !document.body.classList.contains("page-settings")) { const v = p.get("settings"); location.replace("settings.html" + (["engine", "assistant", "answers", "bangs", "browser-default", "backup", "theme"].includes(v) ? "#" + v : "")); }
+    if (onPage("login")) initLogin();
+    if (onPage("info")) initInfo();
+    if (onPage("settings")) initSettings();
+
+    const params = new URLSearchParams(location.search);
+    if ($("#heroCloud") && params.has("q") && params.get("q").trim()) {
+        const route = resolve(params.get("q"));
+        if (route) location.replace(route.url);
+    } else if (params.has("settings") && !onPage("settings")) {
+        const section = params.get("settings");
+        location.replace("settings.html" + (SETTINGS_SECTIONS.includes(section) ? "#" + section : ""));
+    }
 }
-// start right away: headings are real text now, so there is no need to wait for fonts
-if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
+
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+else boot();

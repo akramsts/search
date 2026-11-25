@@ -9,6 +9,7 @@
     var MAX_EXTRACT = 6000;
     var MAX_FACTS = 8;
     var MAX_CACHE = 60;
+    var DELAY = 550;
     var MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
     var FACTS = [
         ["P569", "Born", "time"],
@@ -25,9 +26,10 @@
         ["P856", "Website", "url"]
     ];
 
+    var SKIP_SECTIONS = /^(see also|references|notes|footnotes|external links|further reading|bibliography|sources|citations|gallery)$/i;
+
     var cache = new Map();
     var currentInfo = null;
-    var SKIP_SECTIONS = /^(see also|references|notes|footnotes|external links|further reading|bibliography|sources|citations|gallery)$/i;
 
     function normalize(text) {
         return String(text).toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
@@ -163,11 +165,6 @@
         });
     }
 
-    function redraw(card, info) {
-        if (currentInfo !== info || card.hidden) return;
-        render(card, info);
-    }
-
     function formatTime(value) {
         var m = /^([+-])(\d+)-(\d\d)-(\d\d)T/.exec(value && value.time);
         if (!m) return "";
@@ -234,6 +231,11 @@
         if (className) n.className = className;
         if (text != null) n.textContent = text;
         return n;
+    }
+
+    function redraw(card, info) {
+        if (currentInfo !== info || card.hidden) return;
+        render(card, info);
     }
 
     function render(card, info) {
@@ -333,7 +335,6 @@
     function init(options) {
         var input = options.input;
         var card = options.card;
-        var delay = options.delay == null ? 550 : options.delay;
         var timer = 0;
         var controller = null;
         var pendingKey = "";
@@ -401,12 +402,11 @@
                 if (hit) { hit.expanded = false; show(key, hit); } else hide();
                 return;
             }
-            timer = setTimeout(function () { run(text.trim(), key); }, delay);
+            timer = setTimeout(function () { run(text.trim(), key); }, DELAY);
         }
 
-        return { refresh: refresh, hide: hide };
+        return { refresh: refresh };
     }
 
     window.initAnswers = init;
-    window.AnswersInternals = { normalize: normalize, isCandidate: isCandidate, titleMatches: titleMatches, formatTime: formatTime, trimExtract: trimExtract, parseFull: parseFull };
 })();

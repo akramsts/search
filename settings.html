@@ -8,7 +8,7 @@
     <script>!function(){try{var s=JSON.parse(localStorage.getItem("search:settings:v1")||localStorage.getItem("hopbar:settings:v1")||"{}"),t=s&&s.theme;if(t!=="light"&&t!=="dark")t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.setAttribute("data-theme",t)}catch(e){}}()</script>
     <title>Settings — search</title>
     <meta name="description" content="Choose your search engine, AI assistant, bangs and more. Saved locally in your browser.">
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f2a36'/%3E%3Ctext x='16' y='23' font-size='20' font-family='monospace' font-weight='700' text-anchor='middle' fill='%237fd0e6'%3ES%3C/text%3E%3C/svg%3E">
+    <link rel="icon" type="image/svg+xml" href="icons/favicon.svg">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
@@ -19,9 +19,9 @@
     <header class="hdr">
         <a class="brand px" href="index.html" data-px data-nowrap data-brand aria-label="search home">search</a>
         <nav>
-            <a href="index.html" aria-label="Home"><svg aria-hidden="true" viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.5 10 3l7 6.5M5 8.5V16h10V8.5"/></svg><span class="nl-lbl">Home</span></a>
-            <a href="info.html" >Info</a>
-            <a href="settings.html" aria-label="Settings" aria-current="page"><svg aria-hidden="true" viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 6h8M15 6h2M3 14h2M9 14h8"/><circle cx="13" cy="6" r="2"/><circle cx="7" cy="14" r="2"/></svg><span class="nl-lbl">Settings</span></a>
+            <a href="index.html" aria-label="Home"><span class="i i-home" aria-hidden="true"></span><span class="nl-lbl">Home</span></a>
+            <a href="info.html">Info</a>
+            <a href="settings.html" aria-label="Settings" aria-current="page"><span class="i i-settings" aria-hidden="true"></span><span class="nl-lbl">Settings</span></a>
             <a class="signin" href="login.html">Sign in</a>
         </nav>
     </header>
@@ -40,7 +40,7 @@
                 <aside class="side" aria-label="On this page"><p class="sl">On this page</p><a href="#theme">Appearance</a><a href="#engine">Search engine</a><a href="#assistant">Ask AI</a><a href="#answers">Quick answers</a><a href="#bangs">Bangs</a><a href="#places">Location</a><a href="#maps">Directions</a><a href="#browser-default">Browser default</a><a href="#backup">Backup</a></aside>
                 <div class="content">
                 <section class="cs" id="theme">
-                    <div class="cs-h"><div><h3>Appearance</h3><p>Choose how <span class="bn"></span> looks on this browser.</p></div><span class="badge cur" data-cur="theme"></span></div>
+                    <div class="cs-h"><div><h3>Appearance</h3><p>Choose how <span data-brand></span> looks on this browser.</p></div><span class="badge cur" data-cur="theme"></span></div>
                     <div class="opts c3" id="o-theme" role="radiogroup" aria-label="Appearance"></div>
                 </section>
                 <section class="cs" id="engine">
@@ -48,7 +48,7 @@
                     <div class="opts c2" id="o-engine" role="radiogroup" aria-label="Default search engine"></div>
                 </section>
                 <section class="cs" id="assistant">
-                    <div class="cs-h"><div><h3>Ask AI</h3><p>End a query with <code>?</code> or add <code>!ai</code> and <span class="bn"></span> opens your assistant with the question filled in. Choose Off to search questions like anything else.</p></div><span class="badge cur" data-cur="assistant"></span></div>
+                    <div class="cs-h"><div><h3>Ask AI</h3><p>End a query with <code>?</code> or add <code>!ai</code> and <span data-brand></span> opens your assistant with the question filled in. Choose Off to search questions like anything else.</p></div><span class="badge cur" data-cur="assistant"></span></div>
                     <div class="opts c2" id="o-ai" role="radiogroup" aria-label="AI assistant"></div>
                 </section>
                 <section class="cs" id="answers">
@@ -89,7 +89,7 @@
                     <div class="row"><button class="btn ghost" id="exp" type="button">Export</button><button class="btn ghost" id="imp" type="button">Import</button></div>
                     <div class="msg" id="kmsg"></div>
                 </section>
-                <section class="cs cta" >
+                <section class="cs cta">
                     <div><h3>Local by default</h3><p>Keep using <span data-brand></span> without an account. Cross-browser or cross-device sync needs you to sign in first.</p></div>
                     <a class="btn" href="login.html">Sign in</a>
                 </section>

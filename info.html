@@ -8,7 +8,7 @@
     <script>!function(){try{var s=JSON.parse(localStorage.getItem("search:settings:v1")||localStorage.getItem("hopbar:settings:v1")||"{}"),t=s&&s.theme;if(t!=="light"&&t!=="dark")t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.setAttribute("data-theme",t)}catch(e){}}()</script>
     <title>Info — search</title>
     <meta name="description" content="How bangs work, answers to common questions, and how your search setup is kept.">
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f2a36'/%3E%3Ctext x='16' y='23' font-size='20' font-family='monospace' font-weight='700' text-anchor='middle' fill='%237fd0e6'%3ES%3C/text%3E%3C/svg%3E">
+    <link rel="icon" type="image/svg+xml" href="icons/favicon.svg">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
@@ -19,9 +19,9 @@
     <header class="hdr">
         <a class="brand px" href="index.html" data-px data-nowrap data-brand aria-label="search home">search</a>
         <nav>
-            <a href="index.html" aria-label="Home"><svg aria-hidden="true" viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.5 10 3l7 6.5M5 8.5V16h10V8.5"/></svg><span class="nl-lbl">Home</span></a>
+            <a href="index.html" aria-label="Home"><span class="i i-home" aria-hidden="true"></span><span class="nl-lbl">Home</span></a>
             <a href="info.html" aria-current="page">Info</a>
-            <a href="settings.html" aria-label="Settings"><svg aria-hidden="true" viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 6h8M15 6h2M3 14h2M9 14h8"/><circle cx="13" cy="6" r="2"/><circle cx="7" cy="14" r="2"/></svg><span class="nl-lbl">Settings</span></a>
+            <a href="settings.html" aria-label="Settings"><span class="i i-settings" aria-hidden="true"></span><span class="nl-lbl">Settings</span></a>
             <a class="signin" href="login.html">Sign in</a>
         </nav>
     </header>
@@ -63,13 +63,13 @@
                     <details><summary><span>Where do <span data-brand></span> results come from?</span></summary>
                         <p>Your query goes straight to the engine you choose in the search bar or in Settings. Nothing is routed through a server of ours. If Quick answers is on, your browser also asks Wikipedia and Wikidata directly for a short summary while you type.</p></details>
                     <details><summary><span>What are quick answers?</span></summary>
-                        <p>When you pause typing, <span data-brand></span> can show a short summary and a few facts from Wikipedia and Wikidata under the search bar. Your browser asks them directly, so the words you type are sent to them. Turn it off any time in <a href="settings.html#answers" style="color:var(--acc)">Settings</a>.</p></details>
+                        <p>When you pause typing, <span data-brand></span> can show a short summary and a few facts from Wikipedia and Wikidata under the search bar. Your browser asks them directly, so the words you type are sent to them. Turn it off any time in <a href="settings.html#answers">Settings</a>.</p></details>
                     <details><summary><span>What is a bang?</span></summary>
                         <p>A bang is a short command beginning with <code>!</code>. For example, <code>!w</code> routes a query to Wikipedia and <code>!yt</code> routes it to YouTube. You can put the bang at the start or end of your query.</p></details>
                     <details><summary><span>How do I ask AI instead of searching?</span></summary>
-                        <p>End your query with <code>?</code> or add <code>!ai</code>, and it opens ChatGPT, Claude, Perplexity, T3 Chat, or Google AI Mode with your question filled in. Pick your assistant, or turn this off, in <a href="settings.html#assistant" style="color:var(--acc)">Settings</a>.</p></details>
+                        <p>End your query with <code>?</code> or add <code>!ai</code>, and it opens ChatGPT, Claude, Perplexity, T3 Chat, or Google AI Mode with your question filled in. Pick your assistant, or turn this off, in <a href="settings.html#assistant">Settings</a>.</p></details>
                     <details><summary><span>Can <span data-brand></span> be my browser&rsquo;s default search engine?</span></summary>
-                        <p>Yes, in Chrome, Edge, Brave, Opera, and Firefox. <a href="settings.html#browser-default" style="color:var(--acc)">Open the browser setup</a>, copy your search URL, and follow the steps for your browser. Safari and iOS only allow their built-in engines.</p></details>
+                        <p>Yes, in Chrome, Edge, Brave, Opera, and Firefox. <a href="settings.html#browser-default">Open the browser setup</a>, copy your search URL, and follow the steps for your browser. Safari and iOS only allow their built-in engines.</p></details>
                     <details><summary><span>Where are my settings saved?</span></summary>
                         <p>They are stored in this browser&rsquo;s local storage. No account is required, and nothing is uploaded just to remember your default engine or custom bangs.</p></details>
                     <details><summary><span>How do I use the same setup on another device?</span></summary>

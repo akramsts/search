@@ -8,7 +8,7 @@
     <script>!function(){try{var s=JSON.parse(localStorage.getItem("search:settings:v1")||localStorage.getItem("hopbar:settings:v1")||"{}"),t=s&&s.theme;if(t!=="light"&&t!=="dark")t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.setAttribute("data-theme",t)}catch(e){}}()</script>
     <title>search — one search bar, anywhere you want to go</title>
     <meta name="description" content="Choose your search engine, use bangs to jump straight to other sites, and keep your setup locally in your browser.">
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f2a36'/%3E%3Ctext x='16' y='23' font-size='20' font-family='monospace' font-weight='700' text-anchor='middle' fill='%237fd0e6'%3ES%3C/text%3E%3C/svg%3E">
+    <link rel="icon" type="image/svg+xml" href="icons/favicon.svg">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
@@ -19,9 +19,9 @@
     <header class="hdr">
         <a class="brand px" href="index.html" data-px data-nowrap data-brand aria-label="search home">search</a>
         <nav>
-            <a href="index.html" aria-label="Home" aria-current="page"><svg aria-hidden="true" viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.5 10 3l7 6.5M5 8.5V16h10V8.5"/></svg><span class="nl-lbl">Home</span></a>
+            <a href="index.html" aria-label="Home" aria-current="page"><span class="i i-home" aria-hidden="true"></span><span class="nl-lbl">Home</span></a>
             <a href="info.html">Info</a>
-            <a href="settings.html" aria-label="Settings"><svg aria-hidden="true" viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 6h8M15 6h2M3 14h2M9 14h8"/><circle cx="13" cy="6" r="2"/><circle cx="7" cy="14" r="2"/></svg><span class="nl-lbl">Settings</span></a>
+            <a href="settings.html" aria-label="Settings"><span class="i i-settings" aria-hidden="true"></span><span class="nl-lbl">Settings</span></a>
             <a class="signin" href="login.html">Sign in</a>
         </nav>
     </header>
@@ -40,14 +40,14 @@
                     <div class="chipwrap">
                         <button class="chip" id="chip" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Choose search engine">
                             <span class="mk" id="chipmark" aria-hidden="true"></span><span class="cl" id="chiplabel"></span>
-                            <svg aria-hidden="true" viewBox="0 0 20 20" width="13" height="13" fill="none"><path d="m6 8 4 4 4-4" stroke="currentColor" stroke-width="1.7"/></svg>
+                            <span class="i i-chevron-down" aria-hidden="true"></span>
                         </button>
                         <div class="menu" id="menu" role="menu" hidden></div>
                     </div>
                     <span class="sep" aria-hidden="true"></span>
                     <input id="q" type="text" placeholder="Search, or !w climate" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Search the web, ask AI, or use a bang">
                     <button class="go" id="go" type="button" aria-label="Search">
-                        <svg aria-hidden="true" viewBox="0 0 20 20" width="16" height="16" fill="none"><path d="M10 16V4.5M4.8 9.5 10 4.3l5.2 5.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                        <span class="i i-arrow-up" aria-hidden="true"></span>
                     </button>
                 </div>
 
