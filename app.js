@@ -11,7 +11,11 @@ const ENGINES = {
     google: ["Google", "https://www.google.com/search?q=%s"],
     duckduckgo: ["DuckDuckGo", "https://duckduckgo.com/?q=%s"],
     ecosia: ["Ecosia", "https://www.ecosia.org/search?q=%s"],
-    brave: ["Brave Search", "https://search.brave.com/search?q=%s"]
+    brave: ["Brave Search", "https://search.brave.com/search?q=%s"],
+    bing: ["Bing", "https://www.bing.com/search?q=%s"],
+    startpage: ["Startpage", "https://www.startpage.com/sp/search?query=%s"],
+    yahoo: ["Yahoo", "https://search.yahoo.com/search?p=%s"],
+    qwant: ["Qwant", "https://www.qwant.com/?q=%s"]
 };
 
 const AIS = {
@@ -26,10 +30,6 @@ const BANGS = {
     w: ["Wikipedia", "https://en.wikipedia.org/w/index.php?search=%s"],
     yt: ["YouTube", "https://www.youtube.com/results?search_query=%s"],
     gh: ["GitHub", "https://github.com/search?q=%s"],
-    g: ["Google", "https://www.google.com/search?q=%s"],
-    ddg: ["DuckDuckGo", "https://duckduckgo.com/?q=%s"],
-    d: ["DuckDuckGo", "https://duckduckgo.com/?q=%s"],
-    b: ["Bing", "https://www.bing.com/search?q=%s"],
     a: ["Amazon", "https://www.amazon.com/s?k=%s"],
     r: ["Reddit", "https://www.reddit.com/search/?q=%s"],
     so: ["Stack Overflow", "https://stackoverflow.com/search?q=%s"],
@@ -52,23 +52,37 @@ const BANGS = {
     hn: ["Hacker News", "https://hn.algolia.com/?q=%s"]
 };
 
-const POPULAR_BANGS = ["g", "d", "w", "yt", "gh", "r", "so", "mdn", "npm", "a", "maps", "news", "tr", "imdb", "spotify", "hn"];
-const FEATURED_BANGS = [["g", "Google"], ["d", "DuckDuckGo"], ["w", "Wikipedia"], ["yt", "YouTube"], ["gh", "GitHub"], ["npm", "npm"]];
-const EXAMPLES = [["!w quiet quitting", "Wikipedia", "!w"], ["ambient focus !yt", "YouTube", "!yt"], ["tanstack router !gh", "GitHub", "!gh"]];
+const BANG_ALIASES = {
+    wiki: "w", wikipedia: "w",
+    youtube: "yt",
+    github: "gh",
+    reddit: "r",
+    stackoverflow: "so",
+    amazon: "a",
+    googlemaps: "maps",
+    images: "i", img: "i",
+    googlenews: "news",
+    translate: "tr",
+    twitter: "x",
+    pip: "pypi",
+    wolfram: "wa", wolframalpha: "wa",
+    twitch: "tw",
+    linkedin: "li",
+    hackernews: "hn",
+    google_drive: "drive", gdrive: "drive"
+};
+for (const [alias, target] of Object.entries(BANG_ALIASES)) BANGS[alias] = BANGS[target];
 
-const HEADLINES = [
-    [["Anywhere you want to go.", null]],
-    [["!gh", "acc"], [" lands on GitHub.", null]],
-    [["!yt", "acc"], [" lands on YouTube.", null]],
-    [["!w", "acc"], [" lands on Wikipedia.", null]]
-];
+const POPULAR_BANGS = ["w", "yt", "gh", "r", "so", "mdn", "npm", "a", "maps", "news", "tr", "imdb", "spotify", "hn", "x", "li"];
+const FEATURED_BANGS = [["w", "Wikipedia"], ["yt", "YouTube"], ["gh", "GitHub"], ["r", "Reddit"], ["so", "Stack Overflow"], ["npm", "npm"]];
+const EXAMPLES = [["!w quiet quitting", "Wikipedia", "!w"], ["ambient focus !yt", "YouTube", "!yt"], ["tanstack router !gh", "GitHub", "!gh"]];
 
 const THEMES = [
     { id: "system", name: "System", sub: "Match this device", dot: "linear-gradient(90deg,#0b0e10 50%,#f2f6f7 50%)" },
     { id: "light", name: "Light", sub: "Always light", dot: "#f2f6f7" },
     { id: "dark", name: "Dark", sub: "Always dark", dot: "#0b0e10" }
 ];
-const ENGINE_SITES = { google: "google.com", duckduckgo: "duckduckgo.com", ecosia: "ecosia.org", brave: "search.brave.com" };
+const ENGINE_SITES = { google: "google.com", duckduckgo: "duckduckgo.com", ecosia: "ecosia.org", brave: "search.brave.com", bing: "bing.com", startpage: "startpage.com", yahoo: "search.yahoo.com", qwant: "qwant.com" };
 const AI_META = { chatgpt: ["G", "chatgpt.com"], claude: ["C", "claude.ai"], perplexity: ["P", "perplexity.ai"], t3: ["T3", "t3.chat"], googleai: ["AI", "google.com"] };
 const LOCATIONS = [
     { id: "off", ic: "-", name: "Off", sub: "Places match your words" },
@@ -215,7 +229,7 @@ const darkQuery = matchMedia("(prefers-color-scheme: dark)");
 function applyTheme() {
     currentTheme = settings.theme === "system" ? (darkQuery.matches ? "dark" : "light") : settings.theme;
     document.documentElement.setAttribute("data-theme", currentTheme);
-    $('meta[name="theme-color"]').setAttribute("content", currentTheme === "dark" ? "#0b0c0d" : "#fbfdfd");
+    $('meta[name="theme-color"]').setAttribute("content", currentTheme === "dark" ? "#0b0c0d" : "#f1f6f7");
     redrawAll();
 }
 
@@ -223,44 +237,9 @@ darkQuery.addEventListener("change", () => {
     if (settings.theme === "system") applyTheme();
 });
 
-const pxNodes = new Set();
-
-function renderPx(node) {
-    if (!node.dataset.t) node.dataset.t = node.textContent.trim();
-    const runs = node._runs || [[node.dataset.t, null]];
-    node.replaceChildren();
-    runs.forEach(([text, color]) => {
-        const span = document.createElement("span");
-        if (color === "acc") span.className = "acc";
-        span.textContent = text;
-        node.append(span);
-    });
-    if (!node.closest("h1")) node.setAttribute("aria-label", runs.map(run => run[0]).join(""));
-}
-
-function px(node, runs) {
-    if (runs) node._runs = runs;
-    pxNodes.add(node);
-    renderPx(node);
-}
-
-function redrawPx() {
-    pxNodes.forEach(node => {
-        if (node.isConnected) renderPx(node);
-    });
-}
-
-function initPx() {
-    document.querySelectorAll("[data-px]").forEach(node => {
-        if (node.hasAttribute("data-brand")) node.textContent = BRAND;
-        pxNodes.add(node);
-        renderPx(node);
-    });
-}
-
 const CLOUD_PALETTE = {
     dark: ["#08202c", "#0e3b50", "#1b6683", "#3a96b8", "#8dd2e8", "#dcf7ff"],
-    light: ["#e6f3f7", "#cfe7ee", "#a6d2e0", "#6fb2cb", "#3a88a8", "#1d5f7c"]
+    light: ["#d8ebf2", "#bcdce8", "#93c4d7", "#5ea3c0", "#2f7c9e", "#175673"]
 };
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + .5) / 16);
 
@@ -428,7 +407,6 @@ function mountCloud(selector, preset) {
 
 function redrawAll() {
     cloudCanvases.forEach(([canvas, preset]) => drawCloud(canvas, preset));
-    redrawPx();
 }
 
 let resizeTimer;
@@ -808,7 +786,6 @@ function initHome() {
     function drawDest() {
         const engine = ENGINES[settings.engine][0];
         $("#chiplabel").textContent = engine;
-        $("#chipmark").textContent = engine[0];
 
         const route = resolve(input.value);
         if (route) {
@@ -829,13 +806,18 @@ function initHome() {
 
     chip.addEventListener("click", event => {
         event.stopPropagation();
+        closePlus();
         if (!menu.hidden) return closeMenu();
         menu.replaceChildren();
-        Object.entries(ENGINES).forEach(([key, [name]]) => {
+        const keys = Object.keys(ENGINES).slice(0, 4);
+        if (!keys.includes(settings.engine)) keys[3] = settings.engine;
+        keys.forEach(key => {
+            const name = ENGINES[key][0];
             const item = make("button", null, name);
             item.type = "button";
             item.setAttribute("role", "menuitemradio");
             item.setAttribute("aria-checked", String(key === settings.engine));
+            if (key === settings.engine) item.append(make("span", "i i-check"));
             item.addEventListener("click", () => {
                 settings.engine = key;
                 save();
@@ -845,13 +827,19 @@ function initHome() {
             });
             menu.append(item);
         });
+        const more = make("a", "more");
+        more.href = "settings.html#engine";
+        more.setAttribute("role", "menuitem");
+        more.append(make("span", null, "More"), make("span", "i i-chevron-right"));
+        more.lastChild.setAttribute("aria-hidden", "true");
+        menu.append(more);
         menu.hidden = false;
         chip.setAttribute("aria-expanded", "true");
         menu.querySelector('[aria-checked="true"]').focus();
     });
 
     menu.addEventListener("keydown", event => {
-        const items = [...menu.querySelectorAll("button")];
+        const items = [...menu.querySelectorAll("button, a")];
         const index = items.indexOf(document.activeElement);
         if (event.key === "ArrowDown") { event.preventDefault(); items[(index + 1) % items.length].focus(); }
         else if (event.key === "ArrowUp") { event.preventDefault(); items[(index - 1 + items.length) % items.length].focus(); }
@@ -861,11 +849,39 @@ function initHome() {
         else if (event.key === "Tab") closeMenu();
     });
 
+    const plus = $("#plus"), pmenu = $("#pmenu");
+
+    function closePlus() {
+        pmenu.hidden = true;
+        plus.setAttribute("aria-expanded", "false");
+    }
+
+    plus.addEventListener("click", event => {
+        event.stopPropagation();
+        if (!pmenu.hidden) return closePlus();
+        closeMenu();
+        pmenu.hidden = false;
+        plus.setAttribute("aria-expanded", "true");
+        pmenu.querySelector("a").focus();
+    });
+
+    pmenu.addEventListener("keydown", event => {
+        const items = [...pmenu.querySelectorAll("a")];
+        const index = items.indexOf(document.activeElement);
+        if (event.key === "ArrowDown") { event.preventDefault(); items[(index + 1) % items.length].focus(); }
+        else if (event.key === "ArrowUp") { event.preventDefault(); items[(index - 1 + items.length) % items.length].focus(); }
+        else if (event.key === "Home") { event.preventDefault(); items[0].focus(); }
+        else if (event.key === "End") { event.preventDefault(); items[items.length - 1].focus(); }
+        else if (event.key === "Escape") { event.stopPropagation(); closePlus(); plus.focus(); }
+        else if (event.key === "Tab") closePlus();
+    });
+
     document.addEventListener("click", event => {
         if (!menu.contains(event.target)) closeMenu();
+        if (!event.composedPath().includes(pmenu)) closePlus();
     });
     document.addEventListener("keydown", event => {
-        if (event.key === "Escape") closeMenu();
+        if (event.key === "Escape") { closeMenu(); closePlus(); }
     });
 
     function go() {
@@ -892,23 +908,10 @@ function initHome() {
     addEventListener("pageshow", drawDest);
     $("#go").addEventListener("click", go);
 
-    const line2 = $("#l2");
-    px($("#l1"));
-    px(line2, HEADLINES[0]);
-    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
-        let i = 0;
-        setInterval(() => {
-            line2.classList.add("out");
-            setTimeout(() => {
-                i = (i + 1) % HEADLINES.length;
-                px(line2, HEADLINES[i]);
-                line2.classList.remove("out");
-            }, 380);
-        }, 3800);
-    }
-
     mountCloud("#heroCloud", CLOUD_PRESETS.hero);
     drawDest();
+
+    if (matchMedia("(hover: hover) and (pointer: fine)").matches) input.focus();
 
     const tried = new URLSearchParams(location.search).get("try");
     if (tried && tried.trim()) {
@@ -922,9 +925,8 @@ function initHome() {
 function boot() {
     const onPage = name => document.body.classList.contains("page-" + name);
 
-    document.querySelectorAll("[data-brand]:not([data-px])").forEach(node => { node.textContent = BRAND; });
+    document.querySelectorAll("[data-brand]").forEach(node => { node.textContent = BRAND; });
     applyTheme();
-    initPx();
     if ($("#heroCloud")) initHome();
     if (onPage("login")) initLogin();
     if (onPage("info")) initInfo();
