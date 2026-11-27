@@ -4,7 +4,7 @@ const LEGACY_KEY = "hopbar:settings:v1";
 const TOKEN_TEST = /\{query\}|%s/;
 const TOKEN_ALL = /\{query\}|%s/g;
 
-const DEFAULTS = { engine: "google", assistant: "chatgpt", theme: "system", custom: {}, location: "off", maps: "auto", answers: "on" };
+const DEFAULTS = { engine: "google", assistant: "chatgpt", theme: "system", custom: {}, location: "off", maps: "auto" };
 const MAP_IDS = ["auto", "google", "apple", "waze", "citymapper", "osm"];
 
 const ENGINES = {
@@ -96,7 +96,7 @@ const MAPS = [
     { id: "citymapper", ic: "C", name: "Citymapper", sub: "citymapper.com" },
     { id: "osm", ic: "O", name: "OpenStreetMap", sub: "openstreetmap.org" }
 ];
-const SETTINGS_SECTIONS = ["engine", "assistant", "answers", "bangs", "browser-default", "backup", "theme"];
+const SETTINGS_SECTIONS = ["engine", "assistant", "bangs", "browser-default", "backup", "theme"];
 
 const SITE_STEP = "Next to Site search, choose Add. Name it {b}, use {b} as the shortcut, and paste your search URL.";
 const MAKE_DEFAULT_STEP = "Open the \u22EE menu next to {b} and choose Make default.";
@@ -172,7 +172,6 @@ function cleanSettings(data, base) {
     if (["system", "light", "dark"].includes(data.theme)) result.theme = data.theme;
     if (["off", "near"].includes(data.location)) result.location = data.location;
     if (MAP_IDS.includes(data.maps)) result.maps = data.maps;
-    if (["on", "off"].includes(data.answers)) result.answers = data.answers;
     if (data.custom !== undefined) result.custom = Object.assign({}, result.custom, cleanCustom(data.custom));
     return result;
 }
@@ -549,10 +548,6 @@ function renderSettings() {
         ...Object.entries(AIS).map(([key, [name]]) => ({ id: key, ic: AI_META[key][0], name, sub: AI_META[key][1] })),
         { id: "off", ic: "-", name: "Off", sub: "Questions search as usual" }
     ], settings.assistant, pick("assistant"));
-    cards($("#o-answers"), [
-        { id: "on", ic: "+", name: "On", sub: "Wikipedia and Wikidata" },
-        { id: "off", ic: "-", name: "Off", sub: "Nothing sent while typing" }
-    ], settings.answers, pick("answers"));
     cards($("#o-loc"), LOCATIONS, settings.location, pick("location"));
     cards($("#o-maps"), MAPS, settings.maps, pick("maps"));
 
@@ -563,7 +558,6 @@ function renderSettings() {
     setBadge("theme", THEMES.find(theme => theme.id === settings.theme).name);
     setBadge("engine", ENGINES[settings.engine][0]);
     setBadge("assistant", settings.assistant === "off" ? "Off" : AIS[settings.assistant][0]);
-    setBadge("answers", settings.answers === "off" ? "Off" : "On");
     setBadge("places", settings.location === "near" ? "Near me" : "Off");
     setBadge("maps", MAPS.find(map => map.id === settings.maps).name);
     renderBangs();
@@ -773,21 +767,10 @@ function initLogin() {
 function initHome() {
     const hc = $(".hc"), slot = $(".boxslot"), box = $(".box"), input = $("#q"), dest = $("#dest"), chip = $("#chip"), menu = $("#menu");
 
-    const answers = initAnswers({
-        input,
-        card: $("#ans"),
-        enabled: () => settings.answers !== "off",
-        isPlain: value => {
-            const route = resolve(value);
-            return !!route && route.type === "search";
-        }
-    });
-
     const compact = matchMedia("(max-width: 640px)");
     const touch = matchMedia("(pointer: coarse)");
     const viewport = window.visualViewport;
     const KEYBOARD_GAP = 12;
-    const HEADER_CLEARANCE = 86;
     let lift = 0;
 
     function keepAboveKeyboard() {
@@ -796,15 +779,6 @@ function initHome() {
         const room = viewport.offsetTop + viewport.height - KEYBOARD_GAP;
         lift = Math.max(0, Math.ceil(Math.min(rect.bottom + lift - room, rect.top + lift - KEYBOARD_GAP)));
         hc.style.setProperty("--lift", lift + "px");
-    }
-
-    function fitAnswer() {
-        hc.style.setProperty("--above", Math.max(0, Math.floor(box.getBoundingClientRect().top - HEADER_CLEARANCE)) + "px");
-    }
-
-    function refit() {
-        keepAboveKeyboard();
-        fitAnswer();
     }
 
     function fitInput() {
@@ -816,7 +790,7 @@ function initHome() {
         input.style.height = input.scrollHeight + "px";
         input.scrollTop = scrolled;
         hc.style.setProperty("--grow", Math.round(Math.max(0, box.offsetHeight - slot.offsetHeight) / 2) + "px");
-        refit();
+        keepAboveKeyboard();
     }
 
     function drawDest() {
@@ -833,13 +807,12 @@ function initHome() {
             link.href = "info.html#tips";
             dest.replaceChildren(link);
         }
-        answers.refresh();
     }
 
     function placeMenu(list) {
         list.classList.remove("up");
-        const fitsBelow = list.getBoundingClientRect().bottom <= document.documentElement.clientHeight;
         const roomAbove = list.parentElement.getBoundingClientRect().top;
+        const fitsBelow = roomAbove + list.offsetTop + list.offsetHeight <= document.documentElement.clientHeight;
         list.classList.toggle("up", !fitsBelow && roomAbove >= list.offsetHeight);
     }
 
@@ -957,8 +930,8 @@ function initHome() {
     addEventListener("pageshow", drawDest);
     addEventListener("resize", fitInput);
     if (viewport) {
-        viewport.addEventListener("resize", refit);
-        viewport.addEventListener("scroll", refit);
+        viewport.addEventListener("resize", keepAboveKeyboard);
+        viewport.addEventListener("scroll", keepAboveKeyboard);
     }
     $("#go").addEventListener("click", go);
 
