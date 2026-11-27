@@ -18,10 +18,11 @@
 <body>
     <header class="hdr">
         <a class="brand px" href="index.html" data-nowrap data-brand aria-label="search home">search</a>
-        <nav>
-            <a href="index.html" aria-label="Home" aria-current="page"><span class="i i-home" aria-hidden="true"></span><span class="nl-lbl">Home</span></a>
-            <a href="info.html">Info</a>
-            <a href="settings.html" aria-label="Settings"><span class="i i-settings" aria-hidden="true"></span><span class="nl-lbl">Settings</span></a>
+        <button class="burger" id="burger" type="button" aria-controls="nav" aria-expanded="false" aria-label="Menu"><span class="i i-menu" aria-hidden="true"></span></button>
+        <nav id="nav">
+            <a href="index.html" aria-current="page"><span class="i i-home" aria-hidden="true"></span>Home</a>
+            <a href="info.html"><span class="i i-info" aria-hidden="true"></span>Info</a>
+            <a href="settings.html"><span class="i i-settings" aria-hidden="true"></span>Settings</a>
             <a class="signin" href="login.html">Sign in</a>
         </nav>
     </header>
@@ -30,33 +31,35 @@
         <div class="hero">
             <canvas id="heroCloud" class="cloud" aria-hidden="true"></canvas>
             <div class="hc">
-                <div class="box" role="search">
-                    <div class="plwrap">
-                        <button class="plus" id="plus" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Quick actions">
-                            <span class="i i-plus" aria-hidden="true"></span>
-                        </button>
-                        <div class="menu pmenu" id="pmenu" role="menu" aria-label="Quick actions" hidden>
-                            <a href="settings.html#assistant" role="menuitem"><span class="pt"><b>Ask AI</b><small>Choose your AI assistant</small></span><span class="i i-chevron-right" aria-hidden="true"></span></a>
-                            <a href="settings.html#bangs" role="menuitem"><span class="pt"><b>Bangs</b><small>Shortcuts like !w, !yt</small></span><span class="i i-chevron-right" aria-hidden="true"></span></a>
+                <div class="boxslot">
+                    <div class="box" role="search">
+                        <div class="plwrap">
+                            <button class="plus" id="plus" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Quick actions">
+                                <span class="i i-plus" aria-hidden="true"></span>
+                            </button>
+                            <div class="menu pmenu" id="pmenu" role="menu" aria-label="Quick actions" hidden>
+                                <a href="settings.html#assistant" role="menuitem"><span class="pt"><b>Ask AI</b><small>Choose your AI assistant</small></span><span class="i i-chevron-right" aria-hidden="true"></span></a>
+                                <a href="settings.html#bangs" role="menuitem"><span class="pt"><b>Bangs</b><small>Shortcuts like !w, !yt</small></span><span class="i i-chevron-right" aria-hidden="true"></span></a>
+                            </div>
                         </div>
-                    </div>
-                    <input id="q" type="text" placeholder="Search, or !w climate" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Search the web, ask AI, or use a bang">
-                    <div class="chipwrap">
-                        <button class="chip" id="chip" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Choose search engine">
-                            <span class="cl" id="chiplabel"></span>
-                            <span class="i i-chevron-down" aria-hidden="true"></span>
+                        <textarea id="q" rows="1" enterkeyhint="search" placeholder="Search, or !w climate" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Search the web, ask AI, or use a bang"></textarea>
+                        <div class="chipwrap">
+                            <button class="chip" id="chip" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Choose search engine">
+                                <span class="cl" id="chiplabel"></span>
+                                <span class="i i-chevron-down" aria-hidden="true"></span>
+                            </button>
+                            <div class="menu" id="menu" role="menu" hidden></div>
+                        </div>
+                        <button class="go" id="go" type="button" aria-label="Search">
+                            <span class="i i-search" aria-hidden="true"></span>
                         </button>
-                        <div class="menu" id="menu" role="menu" hidden></div>
                     </div>
-                    <button class="go" id="go" type="button" aria-label="Search">
-                        <span class="i i-search" aria-hidden="true"></span>
-                    </button>
+                    <div class="ans" id="ans" role="region" aria-label="Quick answer" hidden></div>
                 </div>
 
                 <div class="under">
                     <div class="dest" id="dest" aria-live="polite"></div>
                 </div>
-                <div class="ans" id="ans" role="region" aria-label="Quick answer" hidden></div>
             </div>
 
         </div>

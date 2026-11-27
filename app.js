@@ -190,7 +190,7 @@ function aiDestination(text) {
 }
 
 function resolve(raw) {
-    const query = raw.trim();
+    const query = raw.trim().replace(/\s*\n\s*/g, " ");
     if (!query) return null;
 
     const bangs = Object.assign(Object.create(null), BANGS);
@@ -771,7 +771,7 @@ function initLogin() {
 }
 
 function initHome() {
-    const input = $("#q"), dest = $("#dest"), chip = $("#chip"), menu = $("#menu");
+    const hc = $(".hc"), slot = $(".boxslot"), box = $(".box"), input = $("#q"), dest = $("#dest"), chip = $("#chip"), menu = $("#menu");
 
     const answers = initAnswers({
         input,
@@ -783,7 +783,44 @@ function initHome() {
         }
     });
 
+    const compact = matchMedia("(max-width: 640px)");
+    const touch = matchMedia("(pointer: coarse)");
+    const viewport = window.visualViewport;
+    const KEYBOARD_GAP = 12;
+    const HEADER_CLEARANCE = 86;
+    let lift = 0;
+
+    function keepAboveKeyboard() {
+        if (!viewport || !touch.matches) return;
+        const rect = box.getBoundingClientRect();
+        const room = viewport.offsetTop + viewport.height - KEYBOARD_GAP;
+        lift = Math.max(0, Math.ceil(Math.min(rect.bottom + lift - room, rect.top + lift - KEYBOARD_GAP)));
+        hc.style.setProperty("--lift", lift + "px");
+    }
+
+    function fitAnswer() {
+        hc.style.setProperty("--above", Math.max(0, Math.floor(box.getBoundingClientRect().top - HEADER_CLEARANCE)) + "px");
+    }
+
+    function refit() {
+        keepAboveKeyboard();
+        fitAnswer();
+    }
+
+    function fitInput() {
+        const scrolled = input.scrollTop;
+        box.classList.remove("stacked");
+        input.style.height = "0";
+        box.classList.toggle("stacked", compact.matches || input.scrollHeight > box.clientHeight);
+        input.style.height = "0";
+        input.style.height = input.scrollHeight + "px";
+        input.scrollTop = scrolled;
+        hc.style.setProperty("--grow", Math.round(Math.max(0, box.offsetHeight - slot.offsetHeight) / 2) + "px");
+        refit();
+    }
+
     function drawDest() {
+        fitInput();
         const engine = ENGINES[settings.engine][0];
         $("#chiplabel").textContent = engine;
 
@@ -797,6 +834,13 @@ function initHome() {
             dest.replaceChildren(link);
         }
         answers.refresh();
+    }
+
+    function placeMenu(list) {
+        list.classList.remove("up");
+        const fitsBelow = list.getBoundingClientRect().bottom <= document.documentElement.clientHeight;
+        const roomAbove = list.parentElement.getBoundingClientRect().top;
+        list.classList.toggle("up", !fitsBelow && roomAbove >= list.offsetHeight);
     }
 
     function closeMenu() {
@@ -834,6 +878,7 @@ function initHome() {
         more.lastChild.setAttribute("aria-hidden", "true");
         menu.append(more);
         menu.hidden = false;
+        placeMenu(menu);
         chip.setAttribute("aria-expanded", "true");
         menu.querySelector('[aria-checked="true"]').focus();
     });
@@ -861,6 +906,7 @@ function initHome() {
         if (!pmenu.hidden) return closePlus();
         closeMenu();
         pmenu.hidden = false;
+        placeMenu(pmenu);
         plus.setAttribute("aria-expanded", "true");
         pmenu.querySelector("a").focus();
     });
@@ -899,13 +945,21 @@ function initHome() {
     input.addEventListener("input", drawDest);
     input.addEventListener("keydown", event => {
         if (event.isComposing || event.keyCode === 229) return;
-        if (event.key === "Enter") go();
+        if (event.key === "Enter" && !event.shiftKey) {
+            event.preventDefault();
+            go();
+        }
         if (event.key === "Escape") {
             input.value = "";
             drawDest();
         }
     });
     addEventListener("pageshow", drawDest);
+    addEventListener("resize", fitInput);
+    if (viewport) {
+        viewport.addEventListener("resize", refit);
+        viewport.addEventListener("scroll", refit);
+    }
     $("#go").addEventListener("click", go);
 
     mountCloud("#heroCloud", CLOUD_PRESETS.hero);
@@ -922,11 +976,29 @@ function initHome() {
     }
 }
 
+function initNav() {
+    const burger = $("#burger"), nav = $("#nav");
+
+    function setNav(open) {
+        nav.classList.toggle("open", open);
+        burger.setAttribute("aria-expanded", String(open));
+    }
+
+    burger.addEventListener("click", () => setNav(!nav.classList.contains("open")));
+    document.addEventListener("click", event => {
+        if (!nav.contains(event.target) && !burger.contains(event.target)) setNav(false);
+    });
+    document.addEventListener("keydown", event => {
+        if (event.key === "Escape") setNav(false);
+    });
+}
+
 function boot() {
     const onPage = name => document.body.classList.contains("page-" + name);
 
     document.querySelectorAll("[data-brand]").forEach(node => { node.textContent = BRAND; });
     applyTheme();
+    initNav();
     if ($("#heroCloud")) initHome();
     if (onPage("login")) initLogin();
     if (onPage("info")) initInfo();
