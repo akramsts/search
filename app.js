@@ -99,14 +99,15 @@ const MAPS = [
 const SETTINGS_SECTIONS = ["engine", "assistant", "bangs", "browser-default", "backup", "theme"];
 
 const SITE_STEP = "Next to Site search, choose Add. Name it {b}, use {b} as the shortcut, and paste your search URL.";
-const MAKE_DEFAULT_STEP = "Open the \u22EE menu next to {b} and choose Make default.";
+const makeDefaultStep = glyph => "Open the " + glyph + " menu next to {b} and choose Make default.";
+const MAKE_DEFAULT_STEP = makeDefaultStep("\u22EE");
 const BROWSER_GUIDE = {
     Brave: { url: "brave://settings/searchEngines", s2: SITE_STEP, s3: MAKE_DEFAULT_STEP },
     Chrome: { url: "chrome://settings/searchEngines", s2: SITE_STEP, s3: MAKE_DEFAULT_STEP },
     Edge: {
         url: "edge://settings/searchEngines",
         s2: "Choose Add. Name it {b}, use {b} as the shortcut, and paste your search URL.",
-        s3: "Open the \u2026 menu next to {b} and choose Make default."
+        s3: makeDefaultStep("\u2026")
     },
     Opera: { url: "opera://settings/searchEngines", s2: SITE_STEP, s3: MAKE_DEFAULT_STEP },
     Firefox: {
@@ -165,7 +166,7 @@ function cleanCustom(source) {
 }
 
 function cleanSettings(data, base) {
-    const result = Object.assign({}, base);
+    const result = Object.assign({}, base, { custom: Object.assign({}, base.custom) });
     if (!data || typeof data !== "object" || Array.isArray(data)) return result;
     if (typeof data.engine === "string" && has(ENGINES, data.engine)) result.engine = data.engine;
     if (typeof data.assistant === "string" && (data.assistant === "off" || has(AIS, data.assistant))) result.assistant = data.assistant;
@@ -435,6 +436,26 @@ function bangRow(tag, name, action) {
     return row;
 }
 
+function menuKeys(list, selector, close, trigger) {
+    list.addEventListener("keydown", event => {
+        const items = [...list.querySelectorAll(selector)];
+        const index = items.indexOf(document.activeElement);
+        const focus = target => {
+            event.preventDefault();
+            items[target].focus();
+        };
+        if (event.key === "ArrowDown") focus((index + 1) % items.length);
+        else if (event.key === "ArrowUp") focus((index - 1 + items.length) % items.length);
+        else if (event.key === "Home") focus(0);
+        else if (event.key === "End") focus(items.length - 1);
+        else if (event.key === "Escape") {
+            event.stopPropagation();
+            close();
+            trigger.focus();
+        } else if (event.key === "Tab") close();
+    });
+}
+
 async function writeClipboard(text) {
     try {
         await navigator.clipboard.writeText(text);
@@ -505,18 +526,18 @@ function cards(host, items, current, onPick) {
         button.setAttribute("role", "radio");
         button.setAttribute("aria-checked", String(item.id === current));
 
-        const icon = make("span", "ic");
-        icon.setAttribute("aria-hidden", "true");
+        const glyph = make("span", "ic");
+        glyph.setAttribute("aria-hidden", "true");
         if (item.dot) {
-            icon.classList.add("dotic");
-            icon.style.setProperty("--dot", item.dot);
+            glyph.classList.add("dotic");
+            glyph.style.setProperty("--dot", item.dot);
         } else {
-            icon.textContent = item.ic;
+            glyph.textContent = item.ic;
         }
 
         const text = make("span", "tx");
         text.append(make("b", null, item.name), make("small", null, item.sub));
-        button.append(icon, text);
+        button.append(glyph, text);
 
         if (!item.dot) {
             const radio = make("span", "rd");
@@ -834,7 +855,7 @@ function initHome() {
             item.type = "button";
             item.setAttribute("role", "menuitemradio");
             item.setAttribute("aria-checked", String(key === settings.engine));
-            if (key === settings.engine) item.append(make("span", "i i-check"));
+            if (key === settings.engine) item.append(icon("check"));
             item.addEventListener("click", () => {
                 settings.engine = key;
                 save();
@@ -847,8 +868,7 @@ function initHome() {
         const more = make("a", "more");
         more.href = "settings.html#engine";
         more.setAttribute("role", "menuitem");
-        more.append(make("span", null, "More"), make("span", "i i-chevron-right"));
-        more.lastChild.setAttribute("aria-hidden", "true");
+        more.append(make("span", null, "More"), icon("chevron-right"));
         menu.append(more);
         menu.hidden = false;
         placeMenu(menu);
@@ -856,16 +876,7 @@ function initHome() {
         menu.querySelector('[aria-checked="true"]').focus();
     });
 
-    menu.addEventListener("keydown", event => {
-        const items = [...menu.querySelectorAll("button, a")];
-        const index = items.indexOf(document.activeElement);
-        if (event.key === "ArrowDown") { event.preventDefault(); items[(index + 1) % items.length].focus(); }
-        else if (event.key === "ArrowUp") { event.preventDefault(); items[(index - 1 + items.length) % items.length].focus(); }
-        else if (event.key === "Home") { event.preventDefault(); items[0].focus(); }
-        else if (event.key === "End") { event.preventDefault(); items[items.length - 1].focus(); }
-        else if (event.key === "Escape") { event.stopPropagation(); closeMenu(); chip.focus(); }
-        else if (event.key === "Tab") closeMenu();
-    });
+    menuKeys(menu, "button, a", closeMenu, chip);
 
     const plus = $("#plus"), pmenu = $("#pmenu");
 
@@ -884,16 +895,7 @@ function initHome() {
         pmenu.querySelector("a").focus();
     });
 
-    pmenu.addEventListener("keydown", event => {
-        const items = [...pmenu.querySelectorAll("a")];
-        const index = items.indexOf(document.activeElement);
-        if (event.key === "ArrowDown") { event.preventDefault(); items[(index + 1) % items.length].focus(); }
-        else if (event.key === "ArrowUp") { event.preventDefault(); items[(index - 1 + items.length) % items.length].focus(); }
-        else if (event.key === "Home") { event.preventDefault(); items[0].focus(); }
-        else if (event.key === "End") { event.preventDefault(); items[items.length - 1].focus(); }
-        else if (event.key === "Escape") { event.stopPropagation(); closePlus(); plus.focus(); }
-        else if (event.key === "Tab") closePlus();
-    });
+    menuKeys(pmenu, "a", closePlus, plus);
 
     document.addEventListener("click", event => {
         if (!menu.contains(event.target)) closeMenu();
