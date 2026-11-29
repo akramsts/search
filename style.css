@@ -1740,6 +1740,10 @@ footer {
         padding: 0 16px
     }
 
+    .side {
+        display: none
+    }
+
     .burger {
         display: grid
     }
