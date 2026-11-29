@@ -1,11 +1,10 @@
 const BRAND = "search";
-const KEY = "search:settings:v1";
-const LEGACY_KEY = "hopbar:settings:v1";
 const TOKEN_TEST = /\{query\}|%s/;
 const TOKEN_ALL = /\{query\}|%s/g;
+const SHORTCUT_PATTERN = /^[a-z0-9]{1,12}$/;
+const AI_BANG = "ai";
 
 const DEFAULTS = { engine: "google", assistant: "chatgpt", theme: "system", custom: {}, location: "off", maps: "auto" };
-const MAP_IDS = ["auto", "google", "apple", "waze", "citymapper", "osm"];
 
 const ENGINES = {
     google: ["Google", "https://www.google.com/search?q=%s"],
@@ -96,7 +95,7 @@ const MAPS = [
     { id: "citymapper", ic: "C", name: "Citymapper", sub: "citymapper.com" },
     { id: "osm", ic: "O", name: "OpenStreetMap", sub: "openstreetmap.org" }
 ];
-const SETTINGS_SECTIONS = ["engine", "assistant", "bangs", "browser-default", "backup", "theme"];
+const SETTINGS_SECTIONS = ["theme", "engine", "assistant", "bangs", "places", "maps", "browser-default", "backup"];
 
 const SITE_STEP = "Next to Site search, choose Add. Name it {b}, use {b} as the shortcut, and paste your search URL.";
 const makeDefaultStep = glyph => "Open the " + glyph + " menu next to {b} and choose Make default.";
@@ -119,6 +118,17 @@ const BROWSER_GUIDE = {
 
 const $ = selector => document.querySelector(selector);
 const has = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
+const isRecord = value => value !== null && typeof value === "object" && !Array.isArray(value);
+const hasId = (items, id) => items.some(item => item.id === id);
+const nameOf = (items, id) => items.find(item => item.id === id).name;
+
+function parseJson(text) {
+    try {
+        return JSON.parse(text);
+    } catch {
+        return null;
+    }
+}
 
 function make(tag, className, text) {
     const node = document.createElement(tag);
@@ -143,8 +153,10 @@ const store = {
     }
 };
 
+const hasBangTemplate = url => typeof url === "string" && /^https:\/\//i.test(url) && TOKEN_TEST.test(url);
+
 function validBangUrl(url) {
-    if (typeof url !== "string" || !/^https:\/\//i.test(url) || !TOKEN_TEST.test(url)) return false;
+    if (!hasBangTemplate(url)) return false;
     try {
         new URL(url.replace(TOKEN_ALL, "x"));
         return true;
@@ -155,10 +167,10 @@ function validBangUrl(url) {
 
 function cleanCustom(source) {
     const out = {};
-    if (!source || typeof source !== "object") return out;
+    if (!isRecord(source)) return out;
     for (const [key, value] of Object.entries(source)) {
         const bang = typeof value === "string" ? { n: key, u: value } : value;
-        if (/^[a-z0-9]{1,12}$/.test(key) && key !== "ai" && bang && validBangUrl(bang.u)) {
+        if (SHORTCUT_PATTERN.test(key) && key !== AI_BANG && bang && validBangUrl(bang.u)) {
             out[key] = { n: String(bang.n || key), u: bang.u };
         }
     }
@@ -167,12 +179,12 @@ function cleanCustom(source) {
 
 function cleanSettings(data, base) {
     const result = Object.assign({}, base, { custom: Object.assign({}, base.custom) });
-    if (!data || typeof data !== "object" || Array.isArray(data)) return result;
+    if (!isRecord(data)) return result;
     if (typeof data.engine === "string" && has(ENGINES, data.engine)) result.engine = data.engine;
     if (typeof data.assistant === "string" && (data.assistant === "off" || has(AIS, data.assistant))) result.assistant = data.assistant;
-    if (["system", "light", "dark"].includes(data.theme)) result.theme = data.theme;
-    if (["off", "near"].includes(data.location)) result.location = data.location;
-    if (MAP_IDS.includes(data.maps)) result.maps = data.maps;
+    if (hasId(THEMES, data.theme)) result.theme = data.theme;
+    if (hasId(LOCATIONS, data.location)) result.location = data.location;
+    if (hasId(MAPS, data.maps)) result.maps = data.maps;
     if (data.custom !== undefined) result.custom = Object.assign({}, result.custom, cleanCustom(data.custom));
     return result;
 }
@@ -200,21 +212,21 @@ function resolve(raw) {
     const first = words[0];
     const last = words[words.length - 1];
     const bangName = word => word.slice(1).toLowerCase();
-    const isKnown = word => word.startsWith("!") && (bangName(word) in bangs || bangName(word) === "ai");
+    const isKnown = word => word.startsWith("!") && (bangName(word) in bangs || bangName(word) === AI_BANG);
     const isGeneric = word => /^![a-z0-9]{2,}$/i.test(word);
 
     const index = isKnown(first) ? 0 : isKnown(last) ? words.length - 1 : -1;
     if (index > -1) {
         const name = bangName(words[index]);
         const rest = words.filter((_, i) => i !== index).join(" ");
-        if (name === "ai") return aiDestination(rest);
+        if (name === AI_BANG) return aiDestination(rest);
         const [label, url] = bangs[name];
         return { type: "bang", tag: "!" + name, label, url: rest ? fill(url, rest) : originOf(url) };
     }
 
-    if (isGeneric(first) || isGeneric(last)) {
-        const word = isGeneric(first) ? first : last;
-        return { type: "bang", tag: "!" + bangName(word), label: "DuckDuckGo", url: "https://duckduckgo.com/?q=" + encode(query) };
+    const generic = [first, last].find(isGeneric);
+    if (generic) {
+        return { type: "bang", tag: "!" + bangName(generic), label: "DuckDuckGo", url: "https://duckduckgo.com/?q=" + encode(query) };
     }
 
     if (query.endsWith("?") && settings.assistant !== "off") return aiDestination(query);
@@ -226,11 +238,25 @@ function resolve(raw) {
 let currentTheme = "dark";
 const darkQuery = matchMedia("(prefers-color-scheme: dark)");
 
+let themeReady = false;
+
 function applyTheme() {
-    currentTheme = settings.theme === "system" ? (darkQuery.matches ? "dark" : "light") : settings.theme;
-    document.documentElement.setAttribute("data-theme", currentTheme);
-    $('meta[name="theme-color"]').setAttribute("content", currentTheme === "dark" ? "#0b0c0d" : "#f1f6f7");
-    redrawAll();
+    const next = settings.theme === "system" ? (darkQuery.matches ? "dark" : "light") : settings.theme;
+    const root = document.documentElement;
+
+    const apply = () => {
+        currentTheme = next;
+        root.setAttribute("data-theme", currentTheme);
+        $('meta[name="theme-color"]').setAttribute("content", currentTheme === "dark" ? "#0b0c0d" : "#f1f6f7");
+        redrawAll();
+    };
+
+    const animate = themeReady && root.getAttribute("data-theme") !== next &&
+        document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!animate) return apply();
+
+    root.classList.add("theme-switching");
+    document.startViewTransition(apply).finished.finally(() => root.classList.remove("theme-switching"));
 }
 
 darkQuery.addEventListener("change", () => {
@@ -475,13 +501,15 @@ async function writeClipboard(text) {
     return ok;
 }
 
+const copyTimers = new WeakMap();
+
 async function copyText(text, button, doneLabel) {
     const ok = await writeClipboard(text);
     const original = button.dataset.old || button.textContent;
     button.dataset.old = original;
     button.textContent = ok ? doneLabel : "Copy failed";
-    clearTimeout(button._t);
-    button._t = setTimeout(() => { button.textContent = original; }, 1500);
+    clearTimeout(copyTimers.get(button));
+    copyTimers.set(button, setTimeout(() => { button.textContent = original; }, 1500));
 }
 
 function initSpy() {
@@ -511,14 +539,40 @@ function initSpy() {
     update();
 }
 
+function initReveal() {
+    if (!("IntersectionObserver" in window) || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const observer = new IntersectionObserver(entries => {
+        entries.forEach(entry => {
+            if (entry.isIntersecting || entry.boundingClientRect.top < 0) {
+                entry.target.classList.add("in");
+                observer.unobserve(entry.target);
+            }
+        });
+    }, { rootMargin: "0px 0px -8% 0px" });
+    document.querySelectorAll(".content > .cs, footer").forEach(node => {
+        if (node.getBoundingClientRect().top < innerHeight * 0.92) return;
+        node.classList.add("rv");
+        observer.observe(node);
+    });
+}
+
 function initDocPage() {
-    $("#host").textContent = location.hostname || BRAND.toLowerCase();
+    $("#host").textContent = location.hostname || BRAND;
     mountCloud("#headCloud", CLOUD_PRESETS.card);
     mountCloud("#footCloud", CLOUD_PRESETS.foot);
     initSpy();
+    initReveal();
 }
 
 function cards(host, items, current, onPick) {
+    const same = host.children.length === items.length &&
+        items.every((item, index) => host.children[index].dataset.id === item.id);
+    if (same) {
+        items.forEach((item, index) => {
+            host.children[index].setAttribute("aria-checked", String(item.id === current));
+        });
+        return;
+    }
     host.replaceChildren();
     items.forEach(item => {
         const button = make("button", "opt" + (item.dot ? " sm" : ""));
@@ -545,25 +599,22 @@ function cards(host, items, current, onPick) {
             button.append(radio);
         }
 
+        button.dataset.id = item.id;
         button.addEventListener("click", () => onPick(item.id));
         host.append(button);
     });
 }
 
 function renderSettings() {
-    const pick = key => id => {
+    const pick = (key, onChange) => id => {
         settings[key] = id;
         save();
+        if (onChange) onChange();
         renderSettings();
     };
     const setBadge = (key, text) => { $('[data-cur="' + key + '"]').textContent = text; };
 
-    cards($("#o-theme"), THEMES, settings.theme, id => {
-        settings.theme = id;
-        save();
-        applyTheme();
-        renderSettings();
-    });
+    cards($("#o-theme"), THEMES, settings.theme, pick("theme", applyTheme));
     cards($("#o-engine"), Object.entries(ENGINES).map(([key, [name]]) => ({ id: key, ic: name[0], name, sub: ENGINE_SITES[key] })), settings.engine, pick("engine"));
     cards($("#o-ai"), [
         ...Object.entries(AIS).map(([key, [name]]) => ({ id: key, ic: AI_META[key][0], name, sub: AI_META[key][1] })),
@@ -572,15 +623,11 @@ function renderSettings() {
     cards($("#o-loc"), LOCATIONS, settings.location, pick("location"));
     cards($("#o-maps"), MAPS, settings.maps, pick("maps"));
 
-    const featured = $("#featured");
-    featured.replaceChildren();
-    FEATURED_BANGS.forEach(([key, name]) => featured.append(bangRow(key, name)));
-
-    setBadge("theme", THEMES.find(theme => theme.id === settings.theme).name);
+    setBadge("theme", nameOf(THEMES, settings.theme));
     setBadge("engine", ENGINES[settings.engine][0]);
     setBadge("assistant", settings.assistant === "off" ? "Off" : AIS[settings.assistant][0]);
-    setBadge("places", settings.location === "near" ? "Near me" : "Off");
-    setBadge("maps", MAPS.find(map => map.id === settings.maps).name);
+    setBadge("places", nameOf(LOCATIONS, settings.location));
+    setBadge("maps", nameOf(MAPS, settings.maps));
     renderBangs();
 }
 
@@ -620,7 +667,6 @@ const baseUrl = () => location.href.split(/[?#]/)[0].replace(/[^/]*$/, "index.ht
 async function renderBrowser() {
     const browser = await detectBrowser();
     const guide = BROWSER_GUIDE[browser];
-    const name = BRAND.toLowerCase();
     $("#bbadge").textContent = browser;
     $("#surl").textContent = baseUrl() + "?q=%s";
 
@@ -629,7 +675,7 @@ async function renderBrowser() {
 
     if (!guide) {
         host.append(make("p", "sd", browser === "Safari"
-            ? "Safari only allows its built-in search engines, so " + name + " can\u2019t be set as the default there."
+            ? "Safari only allows its built-in search engines, so " + BRAND + " can\u2019t be set as the default there."
             : "Open your browser\u2019s search engine settings, add a custom engine and paste your search URL."));
         return;
     }
@@ -651,58 +697,63 @@ async function renderBrowser() {
     command.append(make("span", null, guide.url), copy);
 
     addStep(1, "Paste this into your address bar to open search engine settings.", command);
-    addStep(2, guide.s2.replaceAll("{b}", name));
-    addStep(3, guide.s3.replaceAll("{b}", name));
+    addStep(2, guide.s2.replaceAll("{b}", BRAND));
+    addStep(3, guide.s3.replaceAll("{b}", BRAND));
     host.append(list);
+}
+
+function bangError(shortcut, url) {
+    if (!SHORTCUT_PATTERN.test(shortcut)) return "Shortcuts use 1 to 12 letters or numbers.";
+    if (shortcut === AI_BANG) return "!ai is reserved for asking AI.";
+    if (!hasBangTemplate(url)) return "The URL must start with https:// and include {query}.";
+    if (!validBangUrl(url)) return "That URL is not valid.";
+    return null;
 }
 
 function initSettings() {
     const message = $("#bmsg");
-    const DEFAULT_MESSAGE = "Use {query} where the search terms belong.";
-    ["#bn", "#bname", "#bu"].forEach(selector => {
-        $(selector).addEventListener("input", () => { message.textContent = DEFAULT_MESSAGE; });
-    });
+    const defaultMessage = message.textContent;
+    const fields = ["#bn", "#bname", "#bu"].map($);
+    const [shortcutInput, nameInput, urlInput] = fields;
+    const backup = $("#bk"), backupMessage = $("#kmsg");
+
+    FEATURED_BANGS.forEach(([key, name]) => $("#featured").append(bangRow(key, name)));
+    fields.forEach(field => field.addEventListener("input", () => { message.textContent = defaultMessage; }));
 
     $("#copy").addEventListener("click", () => copyText($("#surl").textContent, $("#copy"), "Copied"));
 
     $("#badd").addEventListener("click", () => {
-        const shortcut = $("#bn").value.trim().replace(/^!/, "").toLowerCase();
-        const name = $("#bname").value.trim() || shortcut;
-        const url = $("#bu").value.trim();
-        if (!/^[a-z0-9]{1,12}$/.test(shortcut)) { message.textContent = "Shortcuts use 1 to 12 letters or numbers."; return; }
-        if (shortcut === "ai") { message.textContent = "!ai is reserved for asking AI."; return; }
-        if (!/^https:\/\//i.test(url) || !TOKEN_TEST.test(url)) { message.textContent = "The URL must start with https:// and include {query}."; return; }
-        if (!validBangUrl(url)) { message.textContent = "That URL is not valid."; return; }
+        const shortcut = shortcutInput.value.trim().replace(/^!/, "").toLowerCase();
+        const name = nameInput.value.trim() || shortcut;
+        const url = urlInput.value.trim();
+        const error = bangError(shortcut, url);
+        if (error) {
+            message.textContent = error;
+            return;
+        }
         settings.custom[shortcut] = { n: name, u: url };
         save();
         renderBangs();
-        $("#bn").value = "";
-        $("#bname").value = "";
-        $("#bu").value = "";
+        fields.forEach(field => { field.value = ""; });
         message.textContent = "Added !" + shortcut + ".";
     });
 
     $("#exp").addEventListener("click", () => {
-        $("#bk").value = JSON.stringify(settings);
-        $("#kmsg").textContent = "Copy this text and import it on another device.";
+        backup.value = JSON.stringify(settings);
+        backupMessage.textContent = "Copy this text and import it on another device.";
     });
 
     $("#imp").addEventListener("click", () => {
-        let data;
-        try {
-            data = JSON.parse($("#bk").value);
-        } catch {
-            data = null;
-        }
-        if (!data || typeof data !== "object" || Array.isArray(data)) {
-            $("#kmsg").textContent = "That text is not a valid export.";
+        const data = parseJson(backup.value);
+        if (!isRecord(data)) {
+            backupMessage.textContent = "That text is not a valid export.";
             return;
         }
         Object.assign(settings, cleanSettings(data, settings));
         save();
         applyTheme();
         renderSettings();
-        $("#kmsg").textContent = "Settings imported.";
+        backupMessage.textContent = "Settings imported.";
     });
 
     renderSettings();
@@ -714,6 +765,7 @@ function initSettings() {
 }
 
 function initInfo() {
+    const examples = $("#examples");
     EXAMPLES.forEach(([text, site, tag]) => {
         const tip = make("button", "tip");
         tip.type = "button";
@@ -727,7 +779,7 @@ function initInfo() {
         footer.append(pill("", site, tag), arrow);
         tip.append(make("span", "tq", text), footer);
         tip.addEventListener("click", () => { location.href = "index.html?try=" + encodeURIComponent(text); });
-        $("#examples").append(tip);
+        examples.append(tip);
     });
 
     POPULAR_BANGS.forEach(key => $("#popular").append(bangRow(key, BANGS[key][0])));
@@ -738,7 +790,7 @@ function initLogin() {
     initDocPage();
 
     const title = $("#ltitle"), subtitle = $("#lsub"), button = $("#lbtn"), alt = $("#lalt");
-    const nameRow = $("#namerow"), message = $("#lmsg");
+    const nameRow = $("#namerow"), nameInput = $("#lname"), emailInput = $("#lemail"), message = $("#lmsg");
     const password = $("#lpass"), toggle = $("#ptoggle");
     const tabs = { create: $("#tab-create"), signin: $("#tab-signin") };
     let mode = "create";
@@ -751,7 +803,7 @@ function initLogin() {
         subtitle.textContent = creating ? "Optional. Sync your setup across browsers and devices." : "Sign in to sync your setup across browsers and devices.";
         button.textContent = creating ? "Create account" : "Sign in";
         nameRow.hidden = !creating;
-        $("#lname").required = creating;
+        nameInput.required = creating;
         password.autocomplete = creating ? "new-password" : "current-password";
         document.title = (creating ? "Create your account" : "Sign in") + " \u2014 " + BRAND;
         Object.entries(tabs).forEach(([key, tab]) => {
@@ -778,15 +830,16 @@ function initLogin() {
 
     $("#lform").addEventListener("submit", event => {
         event.preventDefault();
-        if (mode === "create" && !$("#lname").value.trim()) { message.textContent = "Please enter your name."; return; }
-        if (!/^\S+@\S+\.\S+$/.test($("#lemail").value.trim())) { message.textContent = "Enter a valid email address."; return; }
+        if (mode === "create" && !nameInput.value.trim()) { message.textContent = "Please enter your name."; return; }
+        if (!/^\S+@\S+\.\S+$/.test(emailInput.value.trim())) { message.textContent = "Enter a valid email address."; return; }
         if (password.value.length < 8) { message.textContent = "Use at least 8 characters for your password."; return; }
         message.textContent = "Accounts aren\u2019t connected to a server yet, so nothing was sent.";
     });
 }
 
 function initHome() {
-    const hc = $(".hc"), slot = $(".boxslot"), box = $(".box"), input = $("#q"), dest = $("#dest"), chip = $("#chip"), menu = $("#menu");
+    const hc = $(".hc"), slot = $(".boxslot"), box = $(".box"), input = $("#q"), dest = $("#dest");
+    const chip = $("#chip"), menu = $("#menu"), plus = $("#plus"), pmenu = $("#pmenu");
 
     const compact = matchMedia("(max-width: 640px)");
     const touch = matchMedia("(pointer: coarse)");
@@ -837,9 +890,18 @@ function initHome() {
         list.classList.toggle("up", !fitsBelow && roomAbove >= list.offsetHeight);
     }
 
+    function setMenu(trigger, list, open) {
+        list.hidden = !open;
+        trigger.setAttribute("aria-expanded", String(open));
+        if (open) placeMenu(list);
+    }
+
     function closeMenu() {
-        menu.hidden = true;
-        chip.setAttribute("aria-expanded", "false");
+        setMenu(chip, menu, false);
+    }
+
+    function closePlus() {
+        setMenu(plus, pmenu, false);
     }
 
     chip.addEventListener("click", event => {
@@ -870,48 +932,35 @@ function initHome() {
         more.setAttribute("role", "menuitem");
         more.append(make("span", null, "More"), icon("chevron-right"));
         menu.append(more);
-        menu.hidden = false;
-        placeMenu(menu);
-        chip.setAttribute("aria-expanded", "true");
+        setMenu(chip, menu, true);
         menu.querySelector('[aria-checked="true"]').focus();
     });
 
     menuKeys(menu, "button, a", closeMenu, chip);
 
-    const plus = $("#plus"), pmenu = $("#pmenu");
-
-    function closePlus() {
-        pmenu.hidden = true;
-        plus.setAttribute("aria-expanded", "false");
-    }
-
     plus.addEventListener("click", event => {
         event.stopPropagation();
         if (!pmenu.hidden) return closePlus();
         closeMenu();
-        pmenu.hidden = false;
-        placeMenu(pmenu);
-        plus.setAttribute("aria-expanded", "true");
+        setMenu(plus, pmenu, true);
         pmenu.querySelector("a").focus();
     });
 
     menuKeys(pmenu, "a", closePlus, plus);
 
     document.addEventListener("click", event => {
-        if (!menu.contains(event.target)) closeMenu();
-        if (!event.composedPath().includes(pmenu)) closePlus();
+        const path = event.composedPath();
+        if (!path.includes(menu)) closeMenu();
+        if (!path.includes(pmenu)) closePlus();
     });
     document.addEventListener("keydown", event => {
-        if (event.key === "Escape") { closeMenu(); closePlus(); }
+        if (event.key === "Escape") {
+            closeMenu();
+            closePlus();
+        }
     });
 
     function go() {
-        if (input.value.trim().toLowerCase() === "!down") {
-            input.value = "";
-            drawDest();
-            location.href = "info.html";
-            return;
-        }
         const route = resolve(input.value);
         if (route) location.href = route.url;
         else input.focus();
@@ -970,18 +1019,21 @@ function initNav() {
 
 function boot() {
     const onPage = name => document.body.classList.contains("page-" + name);
+    const home = $("#heroCloud");
 
     document.querySelectorAll("[data-brand]").forEach(node => { node.textContent = BRAND; });
     applyTheme();
+    themeReady = true;
     initNav();
-    if ($("#heroCloud")) initHome();
+    if (home) initHome();
     if (onPage("login")) initLogin();
     if (onPage("info")) initInfo();
     if (onPage("settings")) initSettings();
 
     const params = new URLSearchParams(location.search);
-    if ($("#heroCloud") && params.has("q") && params.get("q").trim()) {
-        const route = resolve(params.get("q"));
+    const query = (params.get("q") || "").trim();
+    if (home && query) {
+        const route = resolve(query);
         if (route) location.replace(route.url);
     } else if (params.has("settings") && !onPage("settings")) {
         const section = params.get("settings");

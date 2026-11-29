@@ -5,7 +5,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#0b0c0d">
-    <script>!function(){try{var s=JSON.parse(localStorage.getItem("search:settings:v1")||localStorage.getItem("hopbar:settings:v1")||"{}"),t=s&&s.theme;if(t!=="light"&&t!=="dark")t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.setAttribute("data-theme",t)}catch(e){}}()</script>
+    <script src="theme.js"></script>
     <title>Info — search</title>
     <meta name="description" content="How bangs work, answers to common questions, and how your search setup is kept.">
     <link rel="icon" type="image/svg+xml" href="icons/favicon.svg">
@@ -38,7 +38,7 @@
                 </div>
             </section>
             <div class="dl">
-                <aside class="side" aria-label="On this page"><p class="sl">On this page</p><a href="#basics">Basics</a><a href="#tips">Bangs</a><a href="#faq">FAQ</a><a href="#sync">Sync</a></aside>
+                <aside class="side" aria-label="On this page"><p class="sl">On this page</p><a href="#basics">Basics</a><a href="#routing">How it works</a><a href="#tips">Bangs</a><a href="#keys">Keyboard</a><a href="#faq">FAQ</a><a href="#sync">Sync</a></aside>
                 <div class="content">
                 <section class="cs" id="basics">
                     <div class="cs-h"><div><h3>The basics</h3><p><span data-brand></span> is a small routing layer for search. The pill under the search bar shows where you are headed before you go.</p></div></div>
@@ -48,13 +48,45 @@
                         <div class="mini"><code>climate change</code><b>Plain search</b><span>Anything else goes to the engine you picked.</span></div>
                     </div>
                 </section>
+                <section class="cs" id="routing">
+                    <div class="cs-h"><div><h3>How it works</h3><p>Every search is checked in the same order. The pill under the search bar shows the result as you type.</p></div></div>
+                    <ol class="steps">
+                        <li><span class="n">1</span><div class="st"><b>A bang you know.</b> If the first or last word is a bang (yours, a built-in one, or <code>!ai</code>), you go to that site.</div></li>
+                        <li><span class="n">2</span><div class="st"><b>A bang we do not know.</b> Any other word like <code>!xyz</code> is passed to DuckDuckGo, which supports thousands of bangs.</div></li>
+                        <li><span class="n">3</span><div class="st"><b>A question.</b> If your query ends with <code>?</code> and Ask AI is on, it opens your assistant.</div></li>
+                        <li><span class="n">4</span><div class="st"><b>Everything else.</b> It goes to the search engine you picked.</div></li>
+                    </ol>
+                    <p class="subh">Supported engines and assistants</p>
+                    <div class="mini3">
+                        <div class="mini"><b>Search engines</b><span>Google, DuckDuckGo, Ecosia, Brave Search, Bing, Startpage, Yahoo and Qwant. Pick one in <a href="settings.html#engine">Settings</a> or from the chip in the search bar.</span></div>
+                        <div class="mini"><b>AI assistants</b><span>ChatGPT, Claude, Perplexity, T3 Chat and Google AI Mode. Pick one, or turn it off, in <a href="settings.html#assistant">Settings</a>.</span></div>
+                        <div class="mini"><b>Quick actions</b><span>The <kbd>+</kbd> button in the search bar opens shortcuts to the Ask AI and Bangs settings.</span></div>
+                    </div>
+                </section>
                 <section class="cs" id="tips">
                     <div class="cs-h"><div><h3>Bangs</h3><p>Add a shortcut anywhere in your search and <span data-brand></span> sends you to that site.</p></div></div>
                     <p class="subh">Try one</p>
                     <div class="tips" id="examples"></div>
                     <p class="subh">Popular bangs</p>
                     <div class="blst three" id="popular"></div>
+                    <p class="subh">Good to know</p>
+                    <div class="mini3">
+                        <div class="mini"><code>!yt</code><b>Open a site</b><span>A bang with no search terms opens that site&rsquo;s home page.</span></div>
+                        <div class="mini"><code>climate !w</code><b>Start or end</b><span>Put the bang first or last. It is not case sensitive, so <code>!W</code> works too.</span></div>
+                        <div class="mini"><code>!wiki</code><b>Long names work</b><span>Many bangs have aliases, like <code>!github</code>, <code>!reddit</code>, <code>!youtube</code> and <code>!gdrive</code>.</span></div>
+                        <div class="mini"><code>!docs</code><b>Yours come first</b><span>A custom bang overrides a built-in bang with the same name.</span></div>
+                        <div class="mini"><code>!anything</code><b>Unknown bangs</b><span>A bang that is not built in or custom is sent to DuckDuckGo.</span></div>
+                        <div class="mini"><code>!ai</code><b>Reserved</b><span><code>!ai</code> always means Ask AI, so it cannot be used for a custom bang.</span></div>
+                    </div>
                     <p class="note">Every DuckDuckGo bang is built in &nbsp;&middot;&nbsp; <a href="settings.html#bangs">Add your own in Settings</a></p>
+                </section>
+                <section class="cs" id="keys">
+                    <div class="cs-h"><div><h3>Keyboard</h3><p>Everything on the home page works from the keyboard.</p></div></div>
+                    <div class="mini3">
+                        <div class="mini"><code>Enter</code><b>Search</b><span>Go to the destination shown in the pill under the search bar.</span></div>
+                        <div class="mini"><code>Shift + Enter</code><b>New line</b><span>Write a longer question. The box grows as you type.</span></div>
+                        <div class="mini"><code>Esc</code><b>Clear or close</b><span>Clears the search box and closes any open menu. Arrow keys move through menus.</span></div>
+                    </div>
                 </section>
                 <section class="cs" id="faq">
                     <div class="cs-h"><div><h3>Questions, answered</h3><p>The short answers to what people ask most.</p></div></div>
@@ -73,6 +105,22 @@
                         <p>They are stored in this browser&rsquo;s local storage. No account is required, and nothing is uploaded just to remember your default engine or custom bangs.</p></details>
                     <details><summary><span>How do I use the same setup on another device?</span></summary>
                         <p>Export your settings from Settings and import them on the other device.</p></details>
+                    <details><summary><span>Which search engines and AI assistants can I use?</span></summary>
+                        <p>Search engines: Google, DuckDuckGo, Ecosia, Brave Search, Bing, Startpage, Yahoo and Qwant. AI assistants: ChatGPT, Claude, Perplexity, T3 Chat and Google AI Mode. Change either one in <a href="settings.html">Settings</a>.</p></details>
+                    <details><summary><span>How do I add my own bang?</span></summary>
+                        <p>Open <a href="settings.html#bangs">Bangs in Settings</a>, enter a shortcut of 1 to 12 letters or numbers, give it a name, and paste a search URL that starts with <code>https://</code> and contains <code>{query}</code> (or <code>%s</code>) where the search terms belong. You can remove it any time.</p></details>
+                    <details><summary><span>What happens if I use a bang that does not exist?</span></summary>
+                        <p>If a bang is not built in and you have not added it yourself, <span data-brand></span> sends the search to DuckDuckGo, which knows most bangs. Bangs must be at the start or end of your query.</p></details>
+                    <details><summary><span>Can I link to a search?</span></summary>
+                        <p>Yes. Open <code>index.html?q=your+search</code> and it is routed like anything typed in the search bar, including bangs and questions. This is also what lets <span data-brand></span> work as a browser default.</p></details>
+                    <details><summary><span>Does <span data-brand></span> save my searches?</span></summary>
+                        <p>No. Searches are not stored or logged. Only your settings (engine, assistant, theme, bangs and so on) are kept, in this browser.</p></details>
+                    <details><summary><span>Can I use light or dark mode?</span></summary>
+                        <p>Yes. Choose System, Light or Dark under <a href="settings.html#theme">Appearance</a>. System follows your device and switches automatically.</p></details>
+                    <details><summary><span>What do Location and Directions do?</span></summary>
+                        <p>Turn on Near me in <a href="settings.html#places">Location</a> to see places around you, like &ldquo;pizza near me&rdquo;. Your location is rounded to about a kilometre and kept in this browser. Directions lets you choose which maps app opens: Google Maps, Apple Maps, Waze, Citymapper or OpenStreetMap. <a href="settings.html#maps">Choose one</a>.</p></details>
+                    <details><summary><span>My settings disappeared. What happened?</span></summary>
+                        <p>Settings live in this browser&rsquo;s local storage, so clearing site data or using a private window removes them. Use Export in <a href="settings.html#backup">Backup</a> to keep a copy, and Import to restore it.</p></details>
                 </div>
                 </section>
                 <section class="cs cta" id="sync">

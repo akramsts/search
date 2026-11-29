@@ -27,6 +27,7 @@
     --iconbg: #101314;
     --signin: linear-gradient(180deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .015)), #121617;
     --ease: cubic-bezier(.2, .7, .2, 1);
+    interpolate-size: allow-keywords;
     color-scheme: dark
 }
 
@@ -662,7 +663,6 @@ kbd {
     min-width: 220px;
     padding: 6px;
     background: var(--card);
-    border: 0;
     border-radius: 16px;
     box-shadow: var(--menu-shadow)
 }
@@ -872,11 +872,6 @@ kbd {
     line-height: 1.65
 }
 
-.cs-h a {
-    color: var(--acc);
-    text-underline-offset: 4px
-}
-
 .subh {
     margin: 0 0 12px;
     font-size: 11.5px;
@@ -892,6 +887,7 @@ kbd {
     color: var(--mute)
 }
 
+.cs-h a,
 .note a {
     color: var(--acc);
     text-underline-offset: 4px
@@ -1178,8 +1174,6 @@ textarea.fld {
 
 .addrow .btn {
     flex: none;
-    height: 44px;
-    line-height: 44px;
     padding: 0 22px;
     border-radius: 12px
 }
@@ -1208,11 +1202,7 @@ textarea.fld {
 }
 
 .urlbox .btn {
-    flex: none;
-    height: 44px;
-    line-height: 44px;
-    padding: 0 20px;
-    border-radius: 11px
+    flex: none
 }
 
 .sd {
@@ -1283,7 +1273,8 @@ textarea.fld {
     color: var(--mute)
 }
 
-.mini3 {
+.mini3,
+.tips {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 12px
@@ -1318,9 +1309,6 @@ textarea.fld {
 }
 
 .tips {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 12px;
     margin: 0 0 26px
 }
 
@@ -1363,15 +1351,14 @@ textarea.fld {
 }
 
 .faq {
-    border-top: 1px solid var(--line)
+    display: grid;
+    gap: 10px
 }
 
 .faq details {
-    border-bottom: 1px solid var(--line)
-}
-
-.faq details:last-child {
-    border-bottom: 0
+    background: var(--field);
+    border-radius: 14px;
+    transition: background .15s
 }
 
 .faq summary {
@@ -1379,11 +1366,14 @@ textarea.fld {
     align-items: center;
     justify-content: space-between;
     gap: 16px;
-    min-height: 58px;
+    min-height: 56px;
+    padding: 10px 14px 10px 18px;
+    border-radius: 14px;
     font-size: 14.5px;
     font-weight: 700;
     list-style: none;
-    cursor: pointer
+    cursor: pointer;
+    user-select: none
 }
 
 .faq summary::-webkit-details-marker {
@@ -1395,26 +1385,34 @@ textarea.fld {
     color: var(--acc)
 }
 
+.faq summary:focus-visible {
+    outline: 2px solid var(--acc);
+    outline-offset: 2px
+}
+
 .faq summary::after {
-    content: "+";
+    content: "";
     flex: none;
-    display: grid;
-    place-items: center;
-    width: 28px;
-    height: 28px;
-    border-radius: 7px;
-    color: var(--mute);
-    font-weight: 400;
-    font-size: 15px;
-    background: var(--field)
+    width: 18px;
+    height: 18px;
+    background-color: var(--mute);
+    -webkit-mask: url("icons/chevron-down.svg") center / contain no-repeat;
+    mask: url("icons/chevron-down.svg") center / contain no-repeat;
+    transition: transform .2s, background-color .15s
+}
+
+.faq summary:hover::after,
+.faq details[open] summary::after {
+    background-color: var(--acc)
 }
 
 .faq details[open] summary::after {
-    content: "\2212"
+    transform: rotate(180deg)
 }
 
 .faq details p {
-    margin: -6px 0 20px;
+    margin: 0;
+    padding: 0 18px 18px;
     max-width: 62ch;
     color: var(--mute);
     font-size: 14px;
@@ -1678,10 +1676,6 @@ footer {
 }
 
 @media (max-width: 860px) {
-    .tips {
-        grid-template-columns: 1fr
-    }
-
     .ph {
         padding: 30px 26px;
         margin-top: 84px
@@ -1735,6 +1729,7 @@ footer {
     }
 
     .mini3,
+    .tips,
     .blst.three {
         grid-template-columns: 1fr
     }
@@ -1875,6 +1870,92 @@ footer {
     }
 }
 
+body[class] .ph {
+    animation: rise .8s var(--ease) both .05s
+}
+
+body[class] .ph h1.px {
+    animation: none
+}
+
+body[class] .side {
+    animation: rise .8s var(--ease) both .15s
+}
+
+body[class] .content>.cs:not(.rv) {
+    animation: rise .8s var(--ease) both .15s
+}
+
+body[class] .content>.cs:not(.rv):nth-child(2) {
+    animation-delay: .22s
+}
+
+body[class] .content>.cs:not(.rv):nth-child(3) {
+    animation-delay: .29s
+}
+
+body[class] .content>.cs:not(.rv):nth-child(n+4) {
+    animation-delay: .36s
+}
+
+body[class] .rv {
+    opacity: 0;
+    transform: translateY(18px)
+}
+
+body[class] .rv.in {
+    opacity: 1;
+    transform: none;
+    transition: opacity .7s var(--ease), transform .7s var(--ease)
+}
+
+@keyframes navin {
+    from {
+        opacity: 0;
+        transform: translateY(-6px) scale(.97)
+    }
+}
+
+body[class] .hdr nav.open {
+    transform-origin: top right;
+    animation: navin .18s var(--ease)
+}
+
+body[class] .hdr nav a,
+body[class] .flinks a,
+body[class] .side a,
+body[class] .faq a,
+body[class] .lnk,
+body[class] .seg button,
+body[class] .tip,
+body[class] .opt,
+body[class] .btn,
+body[class] .perk-icon {
+    transition: background-color .18s ease, color .18s ease, filter .18s ease, box-shadow .18s ease
+}
+
+body[class] .faq details::details-content {
+    block-size: 0;
+    overflow: clip;
+    transition: block-size .28s var(--ease), content-visibility .28s allow-discrete
+}
+
+body[class] .faq details[open]::details-content {
+    block-size: auto
+}
+
+body[class] .faq details[open] p {
+    animation: fadein .3s ease both
+}
+
+body[class] #namerow:not([hidden]) {
+    animation: rise .35s var(--ease) both
+}
+
+body[class] .lform .lmsg:not(:empty) {
+    animation: fadein .25s ease both
+}
+
 @media (prefers-reduced-motion: reduce) {
     html {
         scroll-behavior: auto
@@ -1884,7 +1965,39 @@ footer {
     .hero .cloud,
     .hero .box,
     .under,
-    .menu {
+    .menu,
+    body[class] .ph,
+    body[class] .side,
+    body[class] .content>.cs,
+    body[class] .hdr nav.open,
+    body[class] .faq details[open] p,
+    body[class] #namerow,
+    body[class] .lform .lmsg {
         animation: none
     }
+
+    body[class] .rv {
+        opacity: 1;
+        transform: none
+    }
+
+    body[class] .rv.in,
+    body[class] .faq details::details-content,
+    body[class] .tip,
+    body[class] .opt,
+    body[class] .btn {
+        transition: none
+    }
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+    animation-duration: .25s;
+    animation-timing-function: ease
+}
+
+html.theme-switching *,
+html.theme-switching *::before,
+html.theme-switching *::after {
+    transition: none !important
 }
