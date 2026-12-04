@@ -1,11 +1,15 @@
 const KEY = "search:settings:v1";
 const LEGACY_KEY = "hopbar:settings:v1";
+const darkQuery = matchMedia("(prefers-color-scheme: dark)");
 
-(function applyInitialTheme() {
+const resolveTheme = setting => setting === "light" || setting === "dark" ? setting : darkQuery.matches ? "dark" : "light";
+
+function savedTheme() {
     try {
-        const saved = JSON.parse(localStorage.getItem(KEY) || localStorage.getItem(LEGACY_KEY) || "{}");
-        let theme = saved && saved.theme;
-        if (theme !== "light" && theme !== "dark") theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-        document.documentElement.setAttribute("data-theme", theme);
-    } catch { }
-})();
+        return JSON.parse(localStorage.getItem(KEY) || localStorage.getItem(LEGACY_KEY) || "{}").theme;
+    } catch {
+        return null;
+    }
+}
+
+document.documentElement.setAttribute("data-theme", resolveTheme(savedTheme()));

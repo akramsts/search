@@ -200,16 +200,14 @@ function catalog(kind, source = settings) {
 }
 
 function cleanSettings(data, base) {
-    const result = Object.assign({}, base, { custom: Object.assign({}, base.custom) });
-    Object.values(PROVIDERS).forEach(({ field }) => { result[field] = Object.assign({}, base[field]); });
-    if (!isRecord(data)) return result;
-    if (data.custom !== undefined) result.custom = Object.assign({}, result.custom, cleanCustom(data.custom, isBangKey));
+    const source = isRecord(data) ? data : {};
+    const result = Object.assign({}, base, { custom: Object.assign({}, base.custom, cleanCustom(source.custom, isBangKey)) });
     Object.values(PROVIDERS).forEach(({ field }) => {
-        result[field] = Object.assign({}, result[field], cleanCustom(data[field], isProviderKey));
+        result[field] = Object.assign({}, base[field], cleanCustom(source[field], isProviderKey));
     });
-    if (typeof data.engine === "string" && has(catalog("engine", result), data.engine)) result.engine = data.engine;
-    if (typeof data.assistant === "string" && (data.assistant === "off" || has(catalog("assistant", result), data.assistant))) result.assistant = data.assistant;
-    if (hasId(THEMES, data.theme)) result.theme = data.theme;
+    if (typeof source.engine === "string" && has(catalog("engine", result), source.engine)) result.engine = source.engine;
+    if (typeof source.assistant === "string" && (source.assistant === "off" || has(catalog("assistant", result), source.assistant))) result.assistant = source.assistant;
+    if (hasId(THEMES, source.theme)) result.theme = source.theme;
     return result;
 }
 
@@ -258,12 +256,12 @@ function resolve(raw) {
 }
 
 let currentTheme = "dark";
-const darkQuery = matchMedia("(prefers-color-scheme: dark)");
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
 let themeReady = false;
 
 function applyTheme() {
-    const next = settings.theme === "system" ? (darkQuery.matches ? "dark" : "light") : settings.theme;
+    const next = resolveTheme(settings.theme);
     const root = document.documentElement;
 
     const apply = () => {
@@ -274,7 +272,7 @@ function applyTheme() {
     };
 
     const animate = themeReady && root.getAttribute("data-theme") !== next &&
-        document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+        document.startViewTransition && !reducedMotion.matches;
     if (!animate) return apply();
 
     root.classList.add("theme-switching");
@@ -324,8 +322,8 @@ function layeredNoise(x, y, seed, octaves, shape) {
     return total / norm;
 }
 
-const fbm = (x, y, seed, octaves = 5) => layeredNoise(x, y, seed, octaves, n => n);
-const billow = (x, y, seed, octaves = 5) => layeredNoise(x, y, seed, octaves, n => Math.abs(n * 2 - 1));
+const fbm = (x, y, seed, octaves) => layeredNoise(x, y, seed, octaves, n => n);
+const billow = (x, y, seed, octaves) => layeredNoise(x, y, seed, octaves, n => Math.abs(n * 2 - 1));
 
 function density(x, y, aspect, preset) {
     const wx = x + .05 * (fbm(x * 2.2 * aspect, y * 2.2, 3, 3) - .5);
@@ -561,7 +559,7 @@ function initSpy() {
 }
 
 function initReveal() {
-    if (!("IntersectionObserver" in window) || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (!("IntersectionObserver" in window) || reducedMotion.matches) return;
     const observer = new IntersectionObserver(entries => {
         entries.forEach(entry => {
             if (entry.isIntersecting || entry.boundingClientRect.top < 0) {
@@ -1182,30 +1180,33 @@ function initNav() {
     });
 }
 
+function redirectTarget(onHome, onSettings) {
+    const params = new URLSearchParams(location.search);
+    const query = (params.get("q") || "").trim();
+    if (onHome && query) return resolve(query).url;
+    if (!params.has("settings") || onSettings) return null;
+    const section = params.get("settings");
+    return "settings.html" + (SETTINGS_SECTIONS.includes(section) ? "#" + section : "");
+}
+
 function boot() {
     const onPage = name => document.body.classList.contains("page-" + name);
-    const home = $("#heroCloud");
+    const onHome = Boolean($("#heroCloud"));
+    const target = redirectTarget(onHome, onPage("settings"));
+    if (target) {
+        location.replace(target);
+        return;
+    }
 
     document.querySelectorAll("[data-brand]").forEach(node => { node.textContent = BRAND; });
     applyTheme();
     themeReady = true;
     initNav();
-    if (home) initHome();
+    if (onHome) initHome();
     if (onPage("login")) initLogin();
     if (onPage("info")) initInfo();
     if (onPage("settings")) initSettings();
-
-    const params = new URLSearchParams(location.search);
-    const query = (params.get("q") || "").trim();
-    if (home && query) {
-        const route = resolve(query);
-        if (route) location.replace(route.url);
-    } else if (params.has("settings") && !onPage("settings")) {
-        const section = params.get("settings");
-        location.replace("settings.html" + (SETTINGS_SECTIONS.includes(section) ? "#" + section : ""));
-    } else {
-        getAuth().then(initAccountLink).catch(() => { });
-    }
+    getAuth().then(initAccountLink).catch(() => { });
 }
 
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
