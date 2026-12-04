@@ -928,15 +928,22 @@ const getAuth = () => authPromise ||= loadAuth();
 
 const firstName = user => (user.displayName || user.email).split(/[\s@]/)[0];
 
-const accountLabel = (link, user) => {
-    if (!user) return "Sign in";
-    return link.classList.contains("signin") ? firstName(user) : "Account";
+const ACCOUNT_KEY = "search:account:v1";
+
+const accountLabel = (link, name) => {
+    if (!name) return "Sign in";
+    return link.classList.contains("signin") ? name : "Account";
 };
 
+function renderAccountLinks(name) {
+    document.querySelectorAll('a[href="login.html"]').forEach(link => { link.textContent = accountLabel(link, name); });
+}
+
 function initAccountLink(auth) {
-    const links = document.querySelectorAll('a[href="login.html"]');
     auth.onAuthStateChanged(user => {
-        links.forEach(link => { link.textContent = accountLabel(link, user); });
+        const name = user ? firstName(user) : null;
+        store.set(ACCOUNT_KEY, name);
+        renderAccountLinks(name);
     });
 }
 
@@ -1202,6 +1209,7 @@ function boot() {
     applyTheme();
     themeReady = true;
     initNav();
+    renderAccountLinks(store.get(ACCOUNT_KEY, null));
     if (onHome) initHome();
     if (onPage("login")) initLogin();
     if (onPage("info")) initInfo();
