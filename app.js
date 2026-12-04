@@ -904,6 +904,39 @@ function initInfo() {
     initDocPage();
 }
 
+const FIREBASE_SCRIPTS = [
+    "https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js",
+    "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js",
+    "firebase-config.js"
+];
+
+let authPromise;
+
+const loadScript = src => new Promise((resolve, reject) => {
+    const script = make("script");
+    script.src = src;
+    script.onload = resolve;
+    script.onerror = reject;
+    document.head.append(script);
+});
+
+async function loadAuth() {
+    for (const src of FIREBASE_SCRIPTS) await loadScript(src);
+    firebase.initializeApp(FIREBASE_CONFIG);
+    return firebase.auth();
+}
+
+const getAuth = () => authPromise ||= loadAuth();
+
+const firstName = user => (user.displayName || user.email).split(/[\s@]/)[0];
+
+function initAccountLink(auth) {
+    const link = $("#nav .signin");
+    auth.onAuthStateChanged(user => {
+        link.textContent = user ? firstName(user) : "Sign in";
+    });
+}
+
 const GOOGLE_ERRORS = {
     "auth/popup-closed-by-user": "",
     "auth/cancelled-popup-request": "",
@@ -912,13 +945,13 @@ const GOOGLE_ERRORS = {
     "auth/network-request-failed": "Network error. Check your connection and try again."
 };
 
-function initGoogleSignIn(button, message) {
-    firebase.initializeApp(FIREBASE_CONFIG);
+function initGoogleSignIn(auth, button, message) {
+    button.disabled = false;
     button.addEventListener("click", async () => {
         message.textContent = "";
         button.disabled = true;
         try {
-            await firebase.auth().signInWithPopup(new firebase.auth.GoogleAuthProvider());
+            await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider());
             location.href = "index.html";
         } catch (error) {
             message.textContent = has(GOOGLE_ERRORS, error.code) ? GOOGLE_ERRORS[error.code] : "Google sign-in failed. Try again.";
@@ -933,6 +966,7 @@ function initLogin() {
     const title = $("#ltitle"), subtitle = $("#lsub"), button = $("#lbtn"), alt = $("#lalt");
     const nameRow = $("#namerow"), nameInput = $("#lname"), emailInput = $("#lemail"), message = $("#lmsg");
     const password = $("#lpass"), toggle = $("#ptoggle");
+    const form = $("#lform"), signOut = $("#lout");
     const tabs = { create: $("#tab-create"), signin: $("#tab-signin") };
     let mode = "create";
 
@@ -969,9 +1003,27 @@ function initLogin() {
         toggle.setAttribute("aria-label", show ? "Hide password" : "Show password");
     });
 
-    initGoogleSignIn($("#gbtn"), message);
+    function showAccount(user) {
+        form.hidden = Boolean(user);
+        signOut.hidden = !user;
+        if (!user) {
+            setMode(mode);
+            return;
+        }
+        title.textContent = "You are signed in";
+        subtitle.textContent = user.email;
+        document.title = "Account \u2014 " + BRAND;
+    }
 
-    $("#lform").addEventListener("submit", event => {
+    getAuth().then(auth => {
+        auth.onAuthStateChanged(showAccount);
+        signOut.addEventListener("click", () => auth.signOut());
+        initGoogleSignIn(auth, $("#gbtn"), message);
+    }).catch(() => {
+        message.textContent = "Sign-in could not load. Check your connection, turn off content blockers and refresh.";
+    });
+
+    form.addEventListener("submit", event => {
         event.preventDefault();
         if (mode === "create" && !nameInput.value.trim()) { message.textContent = "Please enter your name."; return; }
         if (!/^\S+@\S+\.\S+$/.test(emailInput.value.trim())) { message.textContent = "Enter a valid email address."; return; }
@@ -1182,6 +1234,8 @@ function boot() {
     } else if (params.has("settings") && !onPage("settings")) {
         const section = params.get("settings");
         location.replace("settings.html" + (SETTINGS_SECTIONS.includes(section) ? "#" + section : ""));
+    } else {
+        getAuth().then(initAccountLink).catch(() => { });
     }
 }
 
