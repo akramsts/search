@@ -930,12 +930,22 @@ const getAuth = () => authPromise ||= loadAuth();
 
 const firstName = user => (user.displayName || user.email).split(/[\s@]/)[0];
 
+const accountLabel = (link, user) => {
+    if (!user) return "Sign in";
+    return link.classList.contains("signin") ? firstName(user) : "Account";
+};
+
 function initAccountLink(auth) {
-    const link = $("#nav .signin");
+    const links = document.querySelectorAll('a[href="login.html"]');
     auth.onAuthStateChanged(user => {
-        link.textContent = user ? firstName(user) : "Sign in";
+        links.forEach(link => { link.textContent = accountLabel(link, user); });
     });
 }
+
+const ACCOUNT_VIEWS = {
+    guest: ["Sign in", "Optional. Sync your setup across browsers and devices."],
+    user: ["You are signed in", "Signed in with Google."]
+};
 
 const GOOGLE_ERRORS = {
     "auth/popup-closed-by-user": "",
@@ -952,9 +962,9 @@ function initGoogleSignIn(auth, button, message) {
         button.disabled = true;
         try {
             await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider());
-            location.href = "index.html";
         } catch (error) {
             message.textContent = has(GOOGLE_ERRORS, error.code) ? GOOGLE_ERRORS[error.code] : "Google sign-in failed. Try again.";
+        } finally {
             button.disabled = false;
         }
     });
@@ -963,56 +973,22 @@ function initGoogleSignIn(auth, button, message) {
 function initLogin() {
     initDocPage();
 
-    const title = $("#ltitle"), subtitle = $("#lsub"), button = $("#lbtn"), alt = $("#lalt");
-    const nameRow = $("#namerow"), nameInput = $("#lname"), emailInput = $("#lemail"), message = $("#lmsg");
-    const password = $("#lpass"), toggle = $("#ptoggle");
-    const form = $("#lform"), signOut = $("#lout");
-    const tabs = { create: $("#tab-create"), signin: $("#tab-signin") };
-    let mode = "create";
-
-    function setMode(next) {
-        mode = next;
-        message.textContent = "";
-        const creating = next === "create";
-        title.textContent = creating ? "Create your account" : "Welcome back";
-        subtitle.textContent = creating ? "Optional. Sync your setup across browsers and devices." : "Sign in to sync your setup across browsers and devices.";
-        button.textContent = creating ? "Create account" : "Sign in";
-        nameRow.hidden = !creating;
-        nameInput.required = creating;
-        password.autocomplete = creating ? "new-password" : "current-password";
-        document.title = (creating ? "Create your account" : "Sign in") + " \u2014 " + BRAND;
-        Object.entries(tabs).forEach(([key, tab]) => {
-            tab.setAttribute("aria-selected", String(key === next));
-            tab.classList.toggle("on", key === next);
-        });
-
-        const switcher = make("button", null, creating ? "Sign in" : "Create account");
-        switcher.type = "button";
-        switcher.addEventListener("click", () => setMode(creating ? "signin" : "create"));
-        alt.replaceChildren(document.createTextNode(creating ? "Already have an account? " : "New here? "), switcher);
-    }
-
-    tabs.create.addEventListener("click", () => setMode("create"));
-    tabs.signin.addEventListener("click", () => setMode("signin"));
-    setMode(location.hash === "#signin" ? "signin" : "create");
-
-    toggle.addEventListener("click", () => {
-        const show = password.type === "password";
-        password.type = show ? "text" : "password";
-        toggle.setAttribute("aria-pressed", String(show));
-        toggle.setAttribute("aria-label", show ? "Hide password" : "Show password");
-    });
+    const title = $("#ltitle"), subtitle = $("#lsub"), message = $("#lmsg");
+    const guest = $("#lguest"), account = $("#luser"), signOut = $("#lout");
+    const avatar = $("#lavatar"), name = $("#lname"), email = $("#lemail");
 
     function showAccount(user) {
-        form.hidden = Boolean(user);
-        signOut.hidden = !user;
-        if (!user) {
-            setMode(mode);
-            return;
-        }
-        title.textContent = "You are signed in";
-        subtitle.textContent = user.email;
-        document.title = "Account \u2014 " + BRAND;
+        const [heading, text] = ACCOUNT_VIEWS[user ? "user" : "guest"];
+        title.textContent = heading;
+        subtitle.textContent = text;
+        guest.hidden = Boolean(user);
+        account.hidden = !user;
+        message.textContent = "";
+        if (!user) return;
+        name.textContent = user.displayName || firstName(user);
+        email.textContent = user.email;
+        avatar.hidden = !user.photoURL;
+        if (user.photoURL) avatar.src = user.photoURL;
     }
 
     getAuth().then(auth => {
@@ -1020,15 +996,8 @@ function initLogin() {
         signOut.addEventListener("click", () => auth.signOut());
         initGoogleSignIn(auth, $("#gbtn"), message);
     }).catch(() => {
+        showAccount(null);
         message.textContent = "Sign-in could not load. Check your connection, turn off content blockers and refresh.";
-    });
-
-    form.addEventListener("submit", event => {
-        event.preventDefault();
-        if (mode === "create" && !nameInput.value.trim()) { message.textContent = "Please enter your name."; return; }
-        if (!/^\S+@\S+\.\S+$/.test(emailInput.value.trim())) { message.textContent = "Enter a valid email address."; return; }
-        if (password.value.length < 8) { message.textContent = "Use at least 8 characters for your password."; return; }
-        message.textContent = "Accounts aren\u2019t connected to a server yet, so nothing was sent.";
     });
 }
 

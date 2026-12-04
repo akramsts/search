@@ -7,7 +7,7 @@
     <meta name="theme-color" content="#0b0c0d">
     <script src="theme.js"></script>
     <title>Account — search</title>
-    <meta name="description" content="Create an optional account to sync your search engine, AI assistant and bangs across devices.">
+    <meta name="description" content="Sign in with Google to sync your search engine, AI assistant and bangs across devices.">
     <link rel="icon" type="image/svg+xml" href="icons/favicon.svg">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -41,25 +41,23 @@
                 <aside class="side" aria-label="On this page"><p class="sl">On this page</p><a href="#account">Account</a><a href="#benefits">Why sign in</a><a href="#local">Without an account</a></aside>
                 <div class="content">
                 <section class="cs" id="account">
-                    <div class="cs-h"><div><h3 id="ltitle">Create your account</h3><p id="lsub"></p></div></div>
-                    <form class="lform" id="lform" novalidate>
-                        <div class="seg" role="tablist" aria-label="Account">
-                            <button type="button" role="tab" id="tab-create">Create account</button>
-                            <button type="button" role="tab" id="tab-signin">Sign in</button>
+                    <div class="cs-h"><div><h3 id="ltitle">Sign in</h3><p id="lsub">Optional. Sync your setup across browsers and devices.</p></div></div>
+                    <div class="lform">
+                        <div id="lguest" hidden>
+                            <button class="btn ghost" id="gbtn" type="button" disabled>
+                                <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
+                                Continue with Google
+                            </button>
                         </div>
-                        <button class="btn ghost gbtn" id="gbtn" type="button" disabled>
-                            <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
-                            Continue with Google
-                        </button>
-                        <p class="or"><span>or</span></p>
-                        <label id="namerow"><span class="lb">Name</span><input id="lname" type="text" autocomplete="name" placeholder="Your name"></label>
-                        <label><span class="lb">Email</span><input id="lemail" type="email" autocomplete="email" placeholder="you@example.com"></label>
-                        <label><span class="lb">Password</span><span class="pw"><input id="lpass" type="password" autocomplete="new-password" placeholder="At least 8 characters"><button type="button" id="ptoggle" aria-label="Show password" aria-pressed="false"><span class="i i-eye" aria-hidden="true"></span></button></span></label>
-                        <button class="btn" id="lbtn" type="submit">Create account</button>
+                        <div id="luser" hidden>
+                            <div class="acct">
+                                <img id="lavatar" alt="" width="48" height="48" referrerpolicy="no-referrer" hidden>
+                                <div><b id="lname"></b><span id="lemail"></span></div>
+                            </div>
+                            <button class="btn ghost" id="lout" type="button">Sign out</button>
+                        </div>
                         <p class="lmsg" id="lmsg" role="status"></p>
-                        <p class="alt" id="lalt"></p>
-                    </form>
-                    <button class="btn" id="lout" type="button" hidden>Sign out</button>
+                    </div>
                 </section>
                 <section class="cs" id="benefits">
                     <div class="cs-h"><div><h3>Why sign in</h3><p>An account is only for syncing. <span data-brand></span> works fully without one.</p></div></div>
