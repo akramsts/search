@@ -3,8 +3,11 @@ const TOKEN_TEST = /\{query\}|%s/;
 const TOKEN_ALL = /\{query\}|%s/g;
 const SHORTCUT_PATTERN = /^[a-z0-9]{1,12}$/;
 const AI_BANG = "ai";
+const MAX_NAME = 40;
 
-const DEFAULTS = { engine: "google", assistant: "chatgpt", theme: "system", custom: {}, location: "off", maps: "auto" };
+const PROVIDER_ID = /^custom-[a-z0-9]+$/;
+
+const DEFAULTS = { engine: "google", assistant: "chatgpt", theme: "system", custom: {}, customEngines: {}, customAis: {} };
 
 const ENGINES = {
     google: ["Google", "https://www.google.com/search?q=%s"],
@@ -51,6 +54,26 @@ const BANGS = {
     hn: ["Hacker News", "https://hn.algolia.com/?q=%s"]
 };
 
+const PROVIDERS = {
+    engine: {
+        builtin: ENGINES,
+        field: "customEngines",
+        extras: [],
+        card: (id, [name, url]) => ({ id, ic: initial(name), name, sub: ENGINE_SITES[id] || hostOf(url) })
+    },
+    assistant: {
+        builtin: AIS,
+        field: "customAis",
+        extras: [{ id: "off", ic: "-", name: "Off", sub: "Questions search as usual" }],
+        card: (id, [name, url]) => {
+            const [ic, sub] = AI_META[id] || [initial(name), hostOf(url)];
+            return { id, ic, name, sub };
+        }
+    }
+};
+
+const BUILT_IN_BANGS = Object.keys(BANGS);
+
 const BANG_ALIASES = {
     wiki: "w", wikipedia: "w",
     youtube: "yt",
@@ -72,8 +95,7 @@ const BANG_ALIASES = {
 };
 for (const [alias, target] of Object.entries(BANG_ALIASES)) BANGS[alias] = BANGS[target];
 
-const POPULAR_BANGS = ["w", "yt", "gh", "r", "so", "mdn", "npm", "a", "maps", "news", "tr", "imdb", "spotify", "hn", "x", "li"];
-const FEATURED_BANGS = [["w", "Wikipedia"], ["yt", "YouTube"], ["gh", "GitHub"], ["r", "Reddit"], ["so", "Stack Overflow"], ["npm", "npm"]];
+const POPULAR_BANGS = ["w", "yt", "gh", "r", "so", "npm"];
 const EXAMPLES = [["!w quiet quitting", "Wikipedia", "!w"], ["ambient focus !yt", "YouTube", "!yt"], ["tanstack router !gh", "GitHub", "!gh"]];
 
 const THEMES = [
@@ -83,19 +105,7 @@ const THEMES = [
 ];
 const ENGINE_SITES = { google: "google.com", duckduckgo: "duckduckgo.com", ecosia: "ecosia.org", brave: "search.brave.com", bing: "bing.com", startpage: "startpage.com", yahoo: "search.yahoo.com", qwant: "qwant.com" };
 const AI_META = { chatgpt: ["G", "chatgpt.com"], claude: ["C", "claude.ai"], perplexity: ["P", "perplexity.ai"], t3: ["T3", "t3.chat"], googleai: ["AI", "google.com"] };
-const LOCATIONS = [
-    { id: "off", ic: "-", name: "Off", sub: "Places match your words" },
-    { id: "near", ic: "N", name: "Near me", sub: "Places around you" }
-];
-const MAPS = [
-    { id: "auto", ic: "*", name: "Automatic", sub: "Matches your device" },
-    { id: "google", ic: "G", name: "Google Maps", sub: "google.com" },
-    { id: "apple", ic: "A", name: "Apple Maps", sub: "maps.apple.com" },
-    { id: "waze", ic: "W", name: "Waze", sub: "waze.com" },
-    { id: "citymapper", ic: "C", name: "Citymapper", sub: "citymapper.com" },
-    { id: "osm", ic: "O", name: "OpenStreetMap", sub: "openstreetmap.org" }
-];
-const SETTINGS_SECTIONS = ["theme", "engine", "assistant", "bangs", "places", "maps", "browser-default", "backup"];
+const SETTINGS_SECTIONS = ["theme", "engine", "assistant", "bangs", "browser-default", "backup"];
 
 const SITE_STEP = "Next to Site search, choose Add. Name it {b}, use {b} as the shortcut, and paste your search URL.";
 const makeDefaultStep = glyph => "Open the " + glyph + " menu next to {b} and choose Make default.";
@@ -121,6 +131,7 @@ const has = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
 const isRecord = value => value !== null && typeof value === "object" && !Array.isArray(value);
 const hasId = (items, id) => items.some(item => item.id === id);
 const nameOf = (items, id) => items.find(item => item.id === id).name;
+const initial = name => name[0].toUpperCase();
 
 function parseJson(text) {
     try {
@@ -155,37 +166,50 @@ const store = {
 
 const hasBangTemplate = url => typeof url === "string" && /^https:\/\//i.test(url) && TOKEN_TEST.test(url);
 
+const originOf = url => new URL(url.replace(TOKEN_ALL, "")).origin;
+const hostOf = url => new URL(url.replace(TOKEN_ALL, "x")).hostname;
+
 function validBangUrl(url) {
     if (!hasBangTemplate(url)) return false;
     try {
-        new URL(url.replace(TOKEN_ALL, "x"));
-        return true;
+        return new URL(url.replace(TOKEN_ALL, "x")).origin === originOf(url);
     } catch {
         return false;
     }
 }
 
-function cleanCustom(source) {
+const isBangKey = key => SHORTCUT_PATTERN.test(key) && key !== AI_BANG;
+const isProviderKey = key => PROVIDER_ID.test(key);
+
+function cleanCustom(source, isValidKey) {
     const out = {};
     if (!isRecord(source)) return out;
     for (const [key, value] of Object.entries(source)) {
         const bang = typeof value === "string" ? { n: key, u: value } : value;
-        if (SHORTCUT_PATTERN.test(key) && key !== AI_BANG && bang && validBangUrl(bang.u)) {
-            out[key] = { n: String(bang.n || key), u: bang.u };
+        if (isValidKey(key) && bang && validBangUrl(bang.u)) {
+            out[key] = { n: String(bang.n || "").trim().slice(0, MAX_NAME) || key, u: bang.u };
         }
     }
     return out;
 }
 
+function catalog(kind, source = settings) {
+    const { builtin, field } = PROVIDERS[kind];
+    const entries = Object.entries(source[field]).map(([id, item]) => [id, [item.n, item.u]]);
+    return Object.assign({}, builtin, Object.fromEntries(entries));
+}
+
 function cleanSettings(data, base) {
     const result = Object.assign({}, base, { custom: Object.assign({}, base.custom) });
+    Object.values(PROVIDERS).forEach(({ field }) => { result[field] = Object.assign({}, base[field]); });
     if (!isRecord(data)) return result;
-    if (typeof data.engine === "string" && has(ENGINES, data.engine)) result.engine = data.engine;
-    if (typeof data.assistant === "string" && (data.assistant === "off" || has(AIS, data.assistant))) result.assistant = data.assistant;
+    if (data.custom !== undefined) result.custom = Object.assign({}, result.custom, cleanCustom(data.custom, isBangKey));
+    Object.values(PROVIDERS).forEach(({ field }) => {
+        result[field] = Object.assign({}, result[field], cleanCustom(data[field], isProviderKey));
+    });
+    if (typeof data.engine === "string" && has(catalog("engine", result), data.engine)) result.engine = data.engine;
+    if (typeof data.assistant === "string" && (data.assistant === "off" || has(catalog("assistant", result), data.assistant))) result.assistant = data.assistant;
     if (hasId(THEMES, data.theme)) result.theme = data.theme;
-    if (hasId(LOCATIONS, data.location)) result.location = data.location;
-    if (hasId(MAPS, data.maps)) result.maps = data.maps;
-    if (data.custom !== undefined) result.custom = Object.assign({}, result.custom, cleanCustom(data.custom));
     return result;
 }
 
@@ -194,10 +218,8 @@ const save = () => store.set(KEY, settings);
 
 const encode = text => encodeURIComponent(String(text).replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, "\uFFFD"));
 const fill = (url, text) => url.replace(TOKEN_ALL, () => encode(text));
-const originOf = url => new URL(url.replace(TOKEN_ALL, "")).origin;
-
 function aiDestination(text) {
-    const [label, url] = AIS[settings.assistant] || AIS.chatgpt;
+    const [label, url] = catalog("assistant")[settings.assistant] || AIS.chatgpt;
     return { type: "ai", label, url: text ? fill(url, text) : originOf(url) };
 }
 
@@ -231,7 +253,7 @@ function resolve(raw) {
 
     if (query.endsWith("?") && settings.assistant !== "off") return aiDestination(query);
 
-    const [label, url] = ENGINES[settings.engine];
+    const [label, url] = catalog("engine")[settings.engine];
     return { type: "search", label, url: fill(url, query) };
 }
 
@@ -455,10 +477,9 @@ function pill(verb, label, tag) {
     return node;
 }
 
-function bangRow(tag, name, action) {
+function bangRow(tag, name) {
     const row = make("div", "bi");
     row.append(make("span", "bt", "!" + tag), make("span", "nm", name));
-    if (action) row.append(action);
     return row;
 }
 
@@ -564,13 +585,31 @@ function initDocPage() {
     initReveal();
 }
 
+const ARROW_STEPS = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
+
+function markChecked(button, checked) {
+    button.setAttribute("aria-checked", String(checked));
+    button.tabIndex = checked ? 0 : -1;
+}
+
+const radios = scope => [...scope.querySelectorAll('[role="radio"]')];
+
+function stepRadio(button, event) {
+    const step = ARROW_STEPS[event.key];
+    if (!step) return;
+    event.preventDefault();
+    const buttons = radios(button.closest('[role="radiogroup"]'));
+    const next = buttons[(buttons.indexOf(button) + step + buttons.length) % buttons.length];
+    next.focus();
+    next.click();
+}
+
 function cards(host, items, current, onPick) {
-    const same = host.children.length === items.length &&
-        items.every((item, index) => host.children[index].dataset.id === item.id);
+    const buttons = radios(host);
+    const same = buttons.length === items.length &&
+        items.every((item, index) => buttons[index].dataset.id === item.id);
     if (same) {
-        items.forEach((item, index) => {
-            host.children[index].setAttribute("aria-checked", String(item.id === current));
-        });
+        items.forEach((item, index) => markChecked(buttons[index], item.id === current));
         return;
     }
     host.replaceChildren();
@@ -578,7 +617,7 @@ function cards(host, items, current, onPick) {
         const button = make("button", "opt" + (item.dot ? " sm" : ""));
         button.type = "button";
         button.setAttribute("role", "radio");
-        button.setAttribute("aria-checked", String(item.id === current));
+        markChecked(button, item.id === current);
 
         const glyph = make("span", "ic");
         glyph.setAttribute("aria-hidden", "true");
@@ -601,52 +640,47 @@ function cards(host, items, current, onPick) {
 
         button.dataset.id = item.id;
         button.addEventListener("click", () => onPick(item.id));
+        button.addEventListener("keydown", event => stepRadio(button, event));
         host.append(button);
     });
 }
 
+const choose = (key, onChange) => id => {
+    settings[key] = id;
+    save();
+    if (onChange) onChange();
+    renderSettings();
+};
+
+function renderProvider(kind) {
+    const { builtin, field, extras, card } = PROVIDERS[kind];
+    const added = Object.entries(settings[field]).map(([id, item]) => card(id, [item.n, item.u]));
+    const base = Object.entries(builtin).map(([id, entry]) => card(id, entry));
+    cards($("#o-" + kind), [...base, ...extras], settings[kind], choose(kind));
+    cards($("#a-" + kind), added, settings[kind], choose(kind));
+    $("#g-" + kind).hidden = !added.length;
+}
+
 function renderSettings() {
-    const pick = (key, onChange) => id => {
-        settings[key] = id;
-        save();
-        if (onChange) onChange();
-        renderSettings();
-    };
     const setBadge = (key, text) => { $('[data-cur="' + key + '"]').textContent = text; };
 
-    cards($("#o-theme"), THEMES, settings.theme, pick("theme", applyTheme));
-    cards($("#o-engine"), Object.entries(ENGINES).map(([key, [name]]) => ({ id: key, ic: name[0], name, sub: ENGINE_SITES[key] })), settings.engine, pick("engine"));
-    cards($("#o-ai"), [
-        ...Object.entries(AIS).map(([key, [name]]) => ({ id: key, ic: AI_META[key][0], name, sub: AI_META[key][1] })),
-        { id: "off", ic: "-", name: "Off", sub: "Questions search as usual" }
-    ], settings.assistant, pick("assistant"));
-    cards($("#o-loc"), LOCATIONS, settings.location, pick("location"));
-    cards($("#o-maps"), MAPS, settings.maps, pick("maps"));
+    cards($("#o-theme"), THEMES, settings.theme, choose("theme", applyTheme));
+    Object.keys(PROVIDERS).forEach(renderProvider);
 
+    const engines = catalog("engine"), assistants = catalog("assistant");
     setBadge("theme", nameOf(THEMES, settings.theme));
-    setBadge("engine", ENGINES[settings.engine][0]);
-    setBadge("assistant", settings.assistant === "off" ? "Off" : AIS[settings.assistant][0]);
-    setBadge("places", nameOf(LOCATIONS, settings.location));
-    setBadge("maps", nameOf(MAPS, settings.maps));
+    setBadge("engine", engines[settings.engine][0]);
+    setBadge("assistant", settings.assistant === "off" ? "Off" : assistants[settings.assistant][0]);
     renderBangs();
 }
 
 function renderBangs() {
     const list = $("#blist");
     list.replaceChildren();
-    const count = Object.keys(settings.custom).length;
-    $('[data-cur="bangs"]').textContent = count ? count + " custom" : "No custom";
-    Object.entries(settings.custom).forEach(([key, bang]) => {
-        const remove = make("button", "lnk", "Remove");
-        remove.type = "button";
-        remove.setAttribute("aria-label", "Remove !" + key);
-        remove.addEventListener("click", () => {
-            delete settings.custom[key];
-            save();
-            renderBangs();
-        });
-        list.append(bangRow(key, bang.n, remove));
-    });
+    const entries = Object.entries(settings.custom);
+    $("#g-bangs").hidden = !entries.length;
+    $('[data-cur="bangs"]').textContent = entries.length ? entries.length + " custom" : "No custom";
+    entries.forEach(([key, bang]) => list.append(bangRow(key, bang.n)));
 }
 
 async function detectBrowser() {
@@ -702,12 +736,60 @@ async function renderBrowser() {
     host.append(list);
 }
 
-function bangError(shortcut, url) {
-    if (!SHORTCUT_PATTERN.test(shortcut)) return "Shortcuts use 1 to 12 letters or numbers.";
-    if (shortcut === AI_BANG) return "!ai is reserved for asking AI.";
+function urlError(url) {
     if (!hasBangTemplate(url)) return "The URL must start with https:// and include {query}.";
     if (!validBangUrl(url)) return "That URL is not valid.";
     return null;
+}
+
+function bangError(shortcut, url) {
+    if (!SHORTCUT_PATTERN.test(shortcut)) return "Shortcuts use 1 to 12 letters or numbers.";
+    if (shortcut === AI_BANG) return "!ai is reserved for asking AI.";
+    return urlError(url);
+}
+
+const providerError = (name, url) => name ? urlError(url) : "Enter a name.";
+
+function submitOnEnter(fields, button) {
+    fields.forEach(field => field.addEventListener("keydown", event => {
+        if (event.key === "Enter" && !event.isComposing) button.click();
+    }));
+}
+
+function initProviderForm(kind) {
+    const { field } = PROVIDERS[kind];
+    const box = $('[data-add="' + kind + '"]');
+    const part = name => box.querySelector('[data-f="' + name + '"]');
+    const [nameInput, urlInput, message] = ["name", "url", "msg"].map(part);
+    const add = part("add");
+    const defaultMessage = message.textContent;
+
+    [nameInput, urlInput].forEach(input => input.addEventListener("input", () => { message.textContent = defaultMessage; }));
+    submitOnEnter([nameInput, urlInput], add);
+
+    add.addEventListener("click", () => {
+        const name = nameInput.value.trim();
+        const url = urlInput.value.trim();
+        const error = providerError(name, url);
+        if (error) {
+            message.textContent = error;
+            return;
+        }
+        settings[field]["custom-" + Date.now().toString(36)] = { n: name, u: url };
+        save();
+        renderSettings();
+        nameInput.value = "";
+        urlInput.value = "";
+        message.textContent = "Added " + name + ".";
+    });
+}
+
+function hashTarget() {
+    try {
+        return document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    } catch {
+        return null;
+    }
 }
 
 function initSettings() {
@@ -715,10 +797,13 @@ function initSettings() {
     const defaultMessage = message.textContent;
     const fields = ["#bn", "#bname", "#bu"].map($);
     const [shortcutInput, nameInput, urlInput] = fields;
-    const backup = $("#bk"), backupMessage = $("#kmsg");
+    const backup = $("#bk"), backupMessage = $("#kmsg"), copyButton = $("#cp"), copyIcon = copyButton.firstElementChild;
 
-    FEATURED_BANGS.forEach(([key, name]) => $("#featured").append(bangRow(key, name)));
+    BUILT_IN_BANGS.forEach(key => $("#builtin").append(bangRow(key, BANGS[key][0])));
     fields.forEach(field => field.addEventListener("input", () => { message.textContent = defaultMessage; }));
+    submitOnEnter(fields, $("#badd"));
+
+    Object.keys(PROVIDERS).forEach(initProviderForm);
 
     $("#copy").addEventListener("click", () => copyText($("#surl").textContent, $("#copy"), "Copied"));
 
@@ -738,29 +823,62 @@ function initSettings() {
         message.textContent = "Added !" + shortcut + ".";
     });
 
-    $("#exp").addEventListener("click", () => {
-        backup.value = JSON.stringify(settings);
-        backupMessage.textContent = "Copy this text and import it on another device.";
-    });
+    const say = text => { backupMessage.textContent = text; };
+    const syncCopy = () => { copyButton.hidden = !backup.value; };
+    const setBackup = text => {
+        backup.value = text;
+        syncCopy();
+    };
 
-    $("#imp").addEventListener("click", () => {
-        const data = parseJson(backup.value);
+    function importBackup(text) {
+        const data = parseJson(text);
         if (!isRecord(data)) {
-            backupMessage.textContent = "That text is not a valid export.";
+            say(text.trim() ? "That text is not a valid backup." : "Paste a backup first.");
             return;
         }
-        Object.assign(settings, cleanSettings(data, settings));
+        Object.assign(settings, cleanSettings(data, DEFAULTS));
         save();
         applyTheme();
         renderSettings();
-        backupMessage.textContent = "Settings imported.";
+        setBackup("");
+        say("Settings imported.");
+    }
+
+    $("#exp").addEventListener("click", () => {
+        setBackup(JSON.stringify(settings, null, 2));
+        say("Copy this text and import it on another device.");
+    });
+
+    backup.addEventListener("input", syncCopy);
+
+    copyButton.addEventListener("click", async () => {
+        if (!await writeClipboard(backup.value)) {
+            say("Copy failed. Select the text and copy it manually.");
+            return;
+        }
+        say("Copied to clipboard.");
+        copyIcon.className = "i i-check";
+        clearTimeout(copyTimers.get(copyButton));
+        copyTimers.set(copyButton, setTimeout(() => { copyIcon.className = "i i-copy"; }, 1500));
+    });
+
+    $("#imp").addEventListener("click", () => importBackup(backup.value));
+
+    $("#rst").addEventListener("click", () => {
+        if (!confirm("Reset all settings to defaults? Custom engines, assistants and bangs will be removed.")) return;
+        Object.assign(settings, cleanSettings(null, DEFAULTS));
+        save();
+        applyTheme();
+        renderSettings();
+        setBackup("");
+        say("Settings reset to defaults.");
     });
 
     renderSettings();
     renderBrowser();
     initDocPage();
 
-    const target = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    const target = hashTarget();
     if (target) target.scrollIntoView({ block: "start" });
 }
 
@@ -784,6 +902,29 @@ function initInfo() {
 
     POPULAR_BANGS.forEach(key => $("#popular").append(bangRow(key, BANGS[key][0])));
     initDocPage();
+}
+
+const GOOGLE_ERRORS = {
+    "auth/popup-closed-by-user": "",
+    "auth/cancelled-popup-request": "",
+    "auth/popup-blocked": "Your browser blocked the sign-in popup. Allow popups and try again.",
+    "auth/unauthorized-domain": "This domain is not authorized in Firebase yet.",
+    "auth/network-request-failed": "Network error. Check your connection and try again."
+};
+
+function initGoogleSignIn(button, message) {
+    firebase.initializeApp(FIREBASE_CONFIG);
+    button.addEventListener("click", async () => {
+        message.textContent = "";
+        button.disabled = true;
+        try {
+            await firebase.auth().signInWithPopup(new firebase.auth.GoogleAuthProvider());
+            location.href = "index.html";
+        } catch (error) {
+            message.textContent = has(GOOGLE_ERRORS, error.code) ? GOOGLE_ERRORS[error.code] : "Google sign-in failed. Try again.";
+            button.disabled = false;
+        }
+    });
 }
 
 function initLogin() {
@@ -828,6 +969,8 @@ function initLogin() {
         toggle.setAttribute("aria-label", show ? "Hide password" : "Show password");
     });
 
+    initGoogleSignIn($("#gbtn"), message);
+
     $("#lform").addEventListener("submit", event => {
         event.preventDefault();
         if (mode === "create" && !nameInput.value.trim()) { message.textContent = "Please enter your name."; return; }
@@ -869,7 +1012,7 @@ function initHome() {
 
     function drawDest() {
         fitInput();
-        const engine = ENGINES[settings.engine][0];
+        const engine = catalog("engine")[settings.engine][0];
         $("#chiplabel").textContent = engine;
 
         const route = resolve(input.value);
@@ -909,10 +1052,11 @@ function initHome() {
         closePlus();
         if (!menu.hidden) return closeMenu();
         menu.replaceChildren();
+        const engines = catalog("engine");
         const keys = Object.keys(ENGINES).slice(0, 4);
         if (!keys.includes(settings.engine)) keys[3] = settings.engine;
         keys.forEach(key => {
-            const name = ENGINES[key][0];
+            const name = engines[key][0];
             const item = make("button", null, name);
             item.type = "button";
             item.setAttribute("role", "menuitemradio");

@@ -86,6 +86,15 @@ textarea {
     color: inherit
 }
 
+textarea {
+    overflow-y: auto;
+    scrollbar-width: none
+}
+
+textarea::-webkit-scrollbar {
+    display: none
+}
+
 button {
     cursor: pointer
 }
@@ -228,6 +237,13 @@ kbd {
     height: 16px;
     -webkit-mask-image: url("icons/check.svg");
     mask-image: url("icons/check.svg")
+}
+
+.i-copy {
+    width: 16px;
+    height: 16px;
+    -webkit-mask-image: url("icons/copy.svg");
+    mask-image: url("icons/copy.svg")
 }
 
 .i-eye {
@@ -460,7 +476,7 @@ kbd {
     --icon-size: 38px;
     --text-lh: 24px;
     --pad-top: 18px;
-    --fade: 8px;
+    --fade: 10px;
     --stack-h: calc(var(--pad-top) + var(--text-lh) + var(--box-h));
     --slot-h: var(--box-h);
     position: relative;
@@ -497,29 +513,7 @@ kbd {
     font-size: 16.5px;
     line-height: var(--text-lh);
     letter-spacing: -.005em;
-    resize: none;
-    overflow-y: auto;
-    scrollbar-gutter: stable
-}
-
-.box textarea::-webkit-scrollbar {
-    width: 4px
-}
-
-.box textarea::-webkit-scrollbar-thumb {
-    background: var(--dim);
-    border-radius: 4px
-}
-
-.box textarea::-webkit-scrollbar-track {
-    background: transparent
-}
-
-@supports not selector(::-webkit-scrollbar) {
-    .box textarea {
-        scrollbar-width: thin;
-        scrollbar-color: var(--dim) transparent
-    }
+    resize: none
 }
 
 .box textarea::placeholder {
@@ -537,10 +531,14 @@ kbd {
 .box.stacked textarea {
     order: -1;
     flex: 0 0 100%;
-    max-height: calc(5 * var(--text-lh) + 2 * var(--fade));
-    margin: calc(var(--pad-top) - var(--fade)) 0 calc(-1 * var(--fade));
-    padding: var(--fade) 9px;
-    scroll-padding-block: var(--fade);
+    max-height: calc(5 * var(--text-lh) + var(--pad-top) + var(--fade));
+    margin: 0 0 calc(-1 * var(--fade));
+    padding: var(--pad-top) 9px var(--fade)
+}
+
+.box.stacked textarea,
+textarea.fld {
+    scroll-padding-block: calc(var(--fade) + 1lh);
     -webkit-mask-image: linear-gradient(to bottom, transparent, #000 var(--fade), #000 calc(100% - var(--fade)), transparent);
     mask-image: linear-gradient(to bottom, transparent, #000 var(--fade), #000 calc(100% - var(--fade)), transparent)
 }
@@ -1007,6 +1005,10 @@ kbd {
     background: var(--iconbg)
 }
 
+.opts + .group {
+    margin-top: 20px
+}
+
 .opt[aria-checked="true"] .rd {
     background: radial-gradient(circle at center, var(--selline) 0 3.5px, transparent 4px), var(--iconbg)
 }
@@ -1065,10 +1067,6 @@ kbd {
     color: var(--acc);
     border-radius: 8px;
     font: 700 12px/1.2 var(--mono)
-}
-
-.clist {
-    margin-top: 14px
 }
 
 .addbox {
@@ -1152,10 +1150,40 @@ kbd {
     outline: none
 }
 
+.bkbox {
+    position: relative;
+    background: var(--field);
+    border-radius: 12px
+}
+
+.bkcopy {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    background: none;
+    border: 0;
+    border-radius: 8px;
+    color: var(--mute)
+}
+
+.bkcopy:hover {
+    background: var(--panel);
+    color: var(--fg)
+}
+
 textarea.fld {
+    --fade: 10px;
+    display: block;
     height: auto;
-    padding: 10px 12px;
-    resize: vertical
+    padding: var(--fade) 44px var(--fade) 12px;
+    background: none;
+    resize: none
 }
 
 .addrow {
@@ -1262,6 +1290,7 @@ textarea.fld {
 
 .row {
     display: flex;
+    flex-wrap: wrap;
     gap: 8px;
     margin-top: 12px
 }
@@ -1519,6 +1548,42 @@ textarea.fld {
     padding: 0;
     text-align: center;
     border-radius: 12px
+}
+
+.lform .gbtn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    margin-top: 0
+}
+
+.gbtn svg {
+    width: 18px;
+    height: 18px;
+    flex: none
+}
+
+.gbtn:disabled {
+    opacity: .6;
+    cursor: default
+}
+
+.lform .or {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 18px 0;
+    font-size: 12px;
+    color: var(--mute)
+}
+
+.lform .or::before,
+.lform .or::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: var(--field)
 }
 
 .lform .alt {
@@ -1808,14 +1873,6 @@ footer {
         padding: 0 11px
     }
 
-    .box textarea {
-        scrollbar-width: none
-    }
-
-    .box textarea::-webkit-scrollbar {
-        display: none
-    }
-
     .plwrap {
         margin-right: 7px
     }
@@ -1871,6 +1928,15 @@ footer {
         flex-direction: column;
         align-items: stretch;
         padding: 14px
+    }
+
+    .addrow {
+        flex-direction: column;
+        align-items: stretch
+    }
+
+    .addrow .btn {
+        text-align: center
     }
 }
 

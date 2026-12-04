@@ -38,7 +38,7 @@
                 </div>
             </section>
             <div class="dl">
-                <aside class="side" aria-label="On this page"><p class="sl">On this page</p><a href="#theme">Appearance</a><a href="#engine">Search engine</a><a href="#assistant">Ask AI</a><a href="#bangs">Bangs</a><a href="#places">Location</a><a href="#maps">Directions</a><a href="#browser-default">Browser default</a><a href="#backup">Backup</a></aside>
+                <aside class="side" aria-label="On this page"><p class="sl">On this page</p><a href="#theme">Appearance</a><a href="#engine">Search engine</a><a href="#assistant">Ask AI</a><a href="#bangs">Bangs</a><a href="#browser-default">Browser default</a><a href="#backup">Backup</a></aside>
                 <div class="content">
                 <section class="cs" id="theme">
                     <div class="cs-h"><div><h3>Appearance</h3><p>Choose how <span data-brand></span> looks on this browser.</p></div><span class="badge cur" data-cur="theme"></span></div>
@@ -46,34 +46,59 @@
                 </section>
                 <section class="cs" id="engine">
                     <div class="cs-h"><div><h3>Search engine</h3><p>Used whenever your query does not include a bang.</p></div><span class="badge cur" data-cur="engine"></span></div>
-                    <div class="opts c2" id="o-engine" role="radiogroup" aria-label="Default search engine"></div>
+                    <div role="radiogroup" aria-label="Default search engine">
+                        <p class="subh">Built in</p>
+                        <div class="opts c2" id="o-engine"></div>
+                        <div class="group" id="g-engine" hidden>
+                            <p class="subh">Added</p>
+                            <div class="opts c2" id="a-engine"></div>
+                        </div>
+                    </div>
+                    <div class="addbox" data-add="engine">
+                        <p class="eb2">Add a custom engine</p>
+                        <div class="g2">
+                            <label><span class="lb">Name</span><input class="fld" data-f="name" placeholder="My search" maxlength="40" autocomplete="off"></label>
+                            <label><span class="lb">Search URL</span><input class="fld" data-f="url" placeholder="https://example.com/search?q={query}" autocomplete="off" spellcheck="false"></label>
+                        </div>
+                        <div class="addrow"><p data-f="msg" role="status">Use {query} where the search terms belong.</p><button class="btn" data-f="add" type="button">Add engine</button></div>
+                    </div>
                 </section>
                 <section class="cs" id="assistant">
                     <div class="cs-h"><div><h3>Ask AI</h3><p>End a query with <code>?</code> or add <code>!ai</code> and <span data-brand></span> opens your assistant with the question filled in. Choose Off to search questions like anything else.</p></div><span class="badge cur" data-cur="assistant"></span></div>
-                    <div class="opts c2" id="o-ai" role="radiogroup" aria-label="AI assistant"></div>
+                    <div role="radiogroup" aria-label="AI assistant">
+                        <p class="subh">Built in</p>
+                        <div class="opts c2" id="o-assistant"></div>
+                        <div class="group" id="g-assistant" hidden>
+                            <p class="subh">Added</p>
+                            <div class="opts c2" id="a-assistant"></div>
+                        </div>
+                    </div>
+                    <div class="addbox" data-add="assistant">
+                        <p class="eb2">Add a custom assistant</p>
+                        <div class="g2">
+                            <label><span class="lb">Name</span><input class="fld" data-f="name" placeholder="My assistant" maxlength="40" autocomplete="off"></label>
+                            <label><span class="lb">Search URL</span><input class="fld" data-f="url" placeholder="https://example.com/search?q={query}" autocomplete="off" spellcheck="false"></label>
+                        </div>
+                        <div class="addrow"><p data-f="msg" role="status">Use {query} where the question belongs.</p><button class="btn" data-f="add" type="button">Add assistant</button></div>
+                    </div>
                 </section>
                 <section class="cs" id="bangs">
                     <div class="cs-h"><div><h3>Bangs</h3><p>Type a shortcut anywhere in your query to search that site directly. Every <a href="https://duckduckgo.com/bangs" target="_blank" rel="noopener">DuckDuckGo bang</a> works too, and your own bangs take priority.</p></div><span class="badge cur" data-cur="bangs"></span></div>
                     <p class="subh">Built in</p>
-                    <div class="blst" id="featured"></div>
+                    <div class="blst three" id="builtin"></div>
+                    <div class="group" id="g-bangs" hidden>
+                        <p class="subh">Added</p>
+                        <div class="blst three" id="blist"></div>
+                    </div>
                     <div class="addbox">
                         <p class="eb2">Add a custom bang</p>
                         <div class="g2">
                             <label><span class="lb">Shortcut</span><span class="pfx"><span>!</span><input id="bn" placeholder="docs" maxlength="12" autocomplete="off" autocapitalize="off" spellcheck="false"></span></label>
-                            <label><span class="lb">Name</span><input class="fld" id="bname" placeholder="Project docs" autocomplete="off"></label>
+                            <label><span class="lb">Name</span><input class="fld" id="bname" placeholder="Project docs" maxlength="40" autocomplete="off"></label>
                         </div>
                         <label><span class="lb">Search URL</span><input class="fld" id="bu" placeholder="https://example.com/search?q={query}" autocomplete="off" spellcheck="false"></label>
-                        <div class="addrow"><p id="bmsg">Use {query} where the search terms belong.</p><button class="btn" id="badd" type="button">Add bang</button></div>
+                        <div class="addrow"><p id="bmsg" role="status">Use {query} where the search terms belong.</p><button class="btn" id="badd" type="button">Add bang</button></div>
                     </div>
-                    <div class="clist" id="blist"></div>
-                </section>
-                <section class="cs" id="places">
-                    <div class="cs-h"><div><h3>Location</h3><p>Share your location to see places near you, like the closest branches of a chain or &ldquo;pizza near me&rdquo;. It&rsquo;s rounded to about a kilometre, saved in this browser and reused for up to a day. Web results come from the country you&rsquo;re connecting from.</p></div><span class="badge cur" data-cur="places"></span></div>
-                    <div class="opts c2" id="o-loc" role="radiogroup" aria-label="Location"></div>
-                </section>
-                <section class="cs" id="maps">
-                    <div class="cs-h"><div><h3>Directions</h3><p>Choose the maps app that a place&rsquo;s Directions button opens. Automatic picks Apple Maps on Apple devices and Google Maps elsewhere.</p></div><span class="badge cur" data-cur="maps"></span></div>
-                    <div class="opts c2" id="o-maps" role="radiogroup" aria-label="Directions"></div>
                 </section>
                 <section class="cs" id="browser-default">
                     <div class="cs-h"><div><h3>Browser default</h3><p>Search from your address bar. Your engine and bangs still apply.</p></div><span class="badge" id="bbadge">Browser</span></div>
@@ -81,10 +106,10 @@
                     <div id="bsteps"></div>
                 </section>
                 <section class="cs" id="backup">
-                    <div class="cs-h"><div><h3>Backup</h3><p>Settings stay in this browser. Export them and paste them into another device to move your setup.</p></div></div>
-                    <textarea class="fld" id="bk" rows="4" aria-label="Settings backup" placeholder="Press Export to get your settings as text"></textarea>
-                    <div class="row"><button class="btn ghost" id="exp" type="button">Export</button><button class="btn ghost" id="imp" type="button">Import</button></div>
-                    <div class="msg" id="kmsg"></div>
+                    <div class="cs-h"><div><h3>Backup</h3><p>Settings stay in this browser. Export them as text, then import them on another device. Importing replaces your current setup.</p></div></div>
+                    <div class="bkbox"><button class="bkcopy" id="cp" type="button" aria-label="Copy backup" hidden><span class="i i-copy" aria-hidden="true"></span></button><textarea class="fld" id="bk" rows="5" aria-label="Settings backup" placeholder="Press Export to get your settings as text, or paste a backup here and press Import" autocomplete="off" spellcheck="false"></textarea></div>
+                    <div class="row"><button class="btn ghost" id="exp" type="button">Export</button><button class="btn ghost" id="imp" type="button">Import</button><button class="btn ghost" id="rst" type="button">Reset to defaults</button></div>
+                    <div class="msg" id="kmsg" role="status"></div>
                 </section>
                 <section class="cs cta">
                     <div><h3>Local by default</h3><p>Keep using <span data-brand></span> without an account. Cross-browser or cross-device sync needs you to sign in first.</p></div>
