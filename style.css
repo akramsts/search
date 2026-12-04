@@ -390,6 +390,18 @@ kbd {
     box-shadow: inset 0 1px 0 var(--hl)
 }
 
+a[href="login.html"]::before {
+    content: "Sign in"
+}
+
+:root[data-signed-in] a[href="login.html"]::before {
+    content: "Account"
+}
+
+:root[data-signed-in] .hdr nav .signin::before {
+    content: var(--account-name)
+}
+
 .burger {
     display: none;
     place-items: center;

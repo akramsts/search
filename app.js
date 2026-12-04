@@ -148,21 +148,11 @@ function make(tag, className, text) {
     return node;
 }
 
-const store = {
-    get(key, fallback) {
-        try {
-            const value = localStorage.getItem(key);
-            return value == null ? fallback : JSON.parse(value);
-        } catch {
-            return fallback;
-        }
-    },
-    set(key, value) {
-        try {
-            localStorage.setItem(key, JSON.stringify(value));
-        } catch { }
-    }
-};
+function writeStored(key, value) {
+    try {
+        localStorage.setItem(key, JSON.stringify(value));
+    } catch { }
+}
 
 const hasBangTemplate = url => typeof url === "string" && /^https:\/\//i.test(url) && TOKEN_TEST.test(url);
 
@@ -211,8 +201,8 @@ function cleanSettings(data, base) {
     return result;
 }
 
-const settings = cleanSettings(store.get(KEY, store.get(LEGACY_KEY, null)), DEFAULTS);
-const save = () => store.set(KEY, settings);
+const settings = cleanSettings(storedSettings, DEFAULTS);
+const save = () => writeStored(KEY, settings);
 
 const encode = text => encodeURIComponent(String(text).replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, "\uFFFD"));
 const fill = (url, text) => url.replace(TOKEN_ALL, () => encode(text));
@@ -928,22 +918,11 @@ const getAuth = () => authPromise ||= loadAuth();
 
 const firstName = user => (user.displayName || user.email).split(/[\s@]/)[0];
 
-const ACCOUNT_KEY = "search:account:v1";
-
-const accountLabel = (link, name) => {
-    if (!name) return "Sign in";
-    return link.classList.contains("signin") ? name : "Account";
-};
-
-function renderAccountLinks(name) {
-    document.querySelectorAll('a[href="login.html"]').forEach(link => { link.textContent = accountLabel(link, name); });
-}
-
 function initAccountLink(auth) {
     auth.onAuthStateChanged(user => {
         const name = user ? firstName(user) : null;
-        store.set(ACCOUNT_KEY, name);
-        renderAccountLinks(name);
+        writeStored(ACCOUNT_KEY, name);
+        renderAccount(name);
     });
 }
 
@@ -1209,7 +1188,6 @@ function boot() {
     applyTheme();
     themeReady = true;
     initNav();
-    renderAccountLinks(store.get(ACCOUNT_KEY, null));
     if (onHome) initHome();
     if (onPage("login")) initLogin();
     if (onPage("info")) initInfo();
