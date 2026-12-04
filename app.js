@@ -918,11 +918,22 @@ const getAuth = () => authPromise ||= loadAuth();
 
 const firstName = user => (user.displayName || user.email).split(/[\s@]/)[0];
 
+const ACCOUNT_KEY = "search:account:v1";
+
+const accountLabel = (link, name) => {
+    if (!name) return "Sign in";
+    return link.classList.contains("signin") ? name : "Account";
+};
+
+function renderAccountLinks(name) {
+    document.querySelectorAll('a[href="login.html"]').forEach(link => { link.textContent = accountLabel(link, name); });
+}
+
 function initAccountLink(auth) {
     auth.onAuthStateChanged(user => {
         const name = user ? firstName(user) : null;
         writeStored(ACCOUNT_KEY, name);
-        renderAccount(name);
+        renderAccountLinks(name);
     });
 }
 
@@ -1188,6 +1199,8 @@ function boot() {
     applyTheme();
     themeReady = true;
     initNav();
+    renderAccountLinks(readStored(ACCOUNT_KEY));
+    document.documentElement.removeAttribute("data-cloak");
     if (onHome) initHome();
     if (onPage("login")) initLogin();
     if (onPage("info")) initInfo();
